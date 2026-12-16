@@ -1018,7 +1018,7 @@ function viewAdmin() {
   // ---- Spelare ----
   h += `<div class="card adm"><h3>Spelare <span class="muted" style="font-size:16px">(${np})</span></h3>`;
   if (ph === "setup") h += `<textarea id="newp" placeholder="Ett namn per rad"></textarea><div class="btns"><button class="btn" onclick="addPlayers()">${ic("plus")}Lägg till</button>
-    ${np === 0 ? `<button class="btn ghost" onclick="addTestPlayers()">Testspelare (24)</button>` : ""}</div>`;
+    ${np === 0 ? `<button class="btn ghost" onclick="addTestPlayers()">Testspelare (24)</button>` : `<span class="grow"></span><button class="btn danger" onclick="clearPlayers()">Ta bort alla spelare</button>`}</div>`;
   else h += `<p class="hint" style="margin:0 0 10px">Spelarlistan är låst efter lottningen. Namn kan ändras.</p>`;
   h += `<div class="chips" style="margin-top:12px">${Object.entries(T.players || {}).sort((a, b) => a[1].name.localeCompare(b[1].name, "sv"))
     .map(([id, p]) => `<span class="chip">${esc(p.name)}<button title="Byt namn" onclick="renamePlayer('${id}')">${ic("edit")}</button>${ph === "setup" ? `<button title="Ta bort" onclick="removePlayer('${id}')">${ic("x")}</button>` : ""}</span>`).join("")}</div></div></div>`;
@@ -1130,6 +1130,10 @@ async function addTestPlayers() {
   const n = "Anna Bertil Cecilia David Erik Fia Gustav Hanna Ivar Jenny Kalle Lisa Måns Nora Olle Petra Rasmus Sara Tobbe Ulla Viktor Wilma Yngve Åsa".split(" ");
   const patch = {}; n.forEach(x => patch["players." + uid()] = { name: x });
   await guard(() => store.update(patch));
+}
+async function clearPlayers() {
+  if (!confirm(`Ta bort alla ${Object.keys(T.players || {}).length} spelare?`)) return;
+  await guard(() => store.update({ players: {} }));
 }
 async function removePlayer(id) { if (confirm(`Ta bort ${name(id)}?`)) await guard(() => store.update({ ["players." + id]: DELETE })); }
 async function renamePlayer(id) {
