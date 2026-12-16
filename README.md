@@ -51,7 +51,7 @@ Reglerna gör att alla kan *läsa* turneringen men bara konton som finns i `admi
 1. Kugghjulet → **Project settings** → längst ned **Your apps** → ikonen **`</>`** (Web).
 2. Smeknamn: `Dart-turnering`. Firebase Hosting behövs inte, så bocka inte i det → **Register app**.
 3. Du får ett block `const firebaseConfig = { apiKey: ..., ... }`. Kopiera värdena.
-4. Öppna `index.html` och ersätt `firebaseConfig` högst upp i `<script>`-delen (markerat med "1. FIREBASE-KONFIG").
+4. Öppna `public/index.html` och ersätt `firebaseConfig` högst upp i `<script>`-delen (markerat med "1. FIREBASE-KONFIG").
    Värdena är inte hemliga och får ligga i ett publikt repo. Skyddet sköts av säkerhetsreglerna.
 
 ### 7. Slå på GitHub Pages
@@ -71,7 +71,7 @@ Förslag för 20–32 spelare: **4 grupper, 2 vidare** ger kvartsfinal (8 spelar
 
 ---
 
-## Egen domän (Loopia) + hosting på Cloudflare Pages
+## Egen domän (Loopia) + hosting på Cloudflare
 
 Appen använder bara relativa sökvägar och fungerar därför direkt på vilken domän som helst.
 
@@ -84,23 +84,19 @@ Köp domänen som vanligt i Loopia, t.ex. `dindoman.se`.
 3. Loopia Kundzon → domänen → **Namnservrar / DNS** → välj egna namnservrar → klistra in Cloudflares två → spara.
 4. Vänta tills Cloudflare visar domänen som **Active** (oftast inom en timme, ibland upp till ett dygn).
 
-### 3. Publicera appen med Cloudflare Pages
-1. Cloudflare → **Workers & Pages** → **Create** → fliken **Pages** → **Connect to Git** (eller *Import an existing Git repository*).
-2. Koppla GitHub-kontot och välj repot `Dart-turnering`.
-3. Inställningar:
-   - Production branch: `main`
-   - Framework preset: **None**
-   - Build command: *(tomt)*
-   - Build output directory: `/`
-4. **Save and Deploy**. Appen hamnar på `https://dart-turnering.pages.dev` (eller liknande).
+### 3. Publicera appen på Cloudflare
+1. Cloudflare → **Workers & Pages** → **Create application** → importera repot `Dart-turnering` från GitHub.
+2. Låt standardvärdena stå kvar: Build command tomt, Deploy command `npx wrangler deploy`.
+   Filen `wrangler.jsonc` talar om att innehållet i mappen `public/` ska publiceras.
+3. **Deploy**. Appen hamnar på `https://dart-turnering.<ditt-konto>.workers.dev`.
    Varje push till `main` publiceras sedan automatiskt.
 
 ### 4. Koppla domänen
-1. Pages-projektet → **Custom domains** → **Set up a custom domain** → t.ex. `dart.dindoman.se` (eller `dindoman.se`).
+1. Projektet → **Settings → Domains & Routes** → **Add → Custom domain** → t.ex. `dart.dindoman.se` (eller `dindoman.se`).
 2. Cloudflare skapar DNS-posten och HTTPS-certifikatet automatiskt.
 
 ### 5. Firebase
 **Authentication → Settings → Authorized domains** → lägg till den egna domänen (t.ex. `dart.dindoman.se`)
-och gärna även `dart-turnering.pages.dev`.
+och gärna även `workers.dev`-adressen.
 
 GitHub Pages behövs då inte. Hoppa över steg 7 ovan.
