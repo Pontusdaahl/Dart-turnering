@@ -187,6 +187,23 @@ details.ms[open] summary::after{content:"Dölj"}
 .bx.final{border:2px solid var(--ink)}
 .bx.wo{opacity:.55}
 .bx.ready{border:2px dashed var(--red)}
+.bx.live{border:2px solid var(--red)}
+.bx .r .s.lv{color:var(--red)}
+.lvtag{position:absolute;z-index:2;background:var(--card);padding:2px 6px;border-radius:4px}
+body.screen .lvtag{background:var(--ink)}
+.stp{display:flex;align-items:center;gap:4px}
+.stp button{width:26px;height:24px;border:1px solid var(--line);border-radius:6px;background:#F6F3EE;color:var(--ink);font:700 15px/1 var(--sans,inherit);display:grid;place-items:center;padding:0;cursor:pointer}
+.stp button:active{background:var(--red);color:#fff;border-color:var(--red)}
+.stp b{min-width:18px;text-align:center;font-variant-numeric:tabular-nums}
+.ltag{display:inline-flex;align-items:center;gap:5px;font:800 10px/1 var(--display);letter-spacing:.08em;color:var(--red);text-transform:uppercase}
+.ltag::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--red);animation:pulse 1.4s infinite}
+.mstep{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.mstep>div{min-width:0;border:1px solid var(--line);border-radius:10px;padding:12px 8px;text-align:center}
+.mstep .nm2{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mstep .ctl{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:8px}
+.mstep .ctl button{width:42px;height:44px;flex:none;border-radius:10px;border:1px solid var(--line);background:#F6F3EE;font:700 24px/1 inherit;cursor:pointer}
+.mstep .ctl button:active{background:var(--red);color:#fff}
+.mstep .ctl b{font:800 38px/1 var(--display);min-width:30px}
 .bk .champbox{position:absolute;background:var(--ink);color:var(--cream);border-radius:8px;padding:10px 14px;display:flex;align-items:center;gap:10px;border-left:4px solid var(--gold)}
 .bk .champbox svg.i{color:var(--gold);width:26px;height:26px}
 .bk .champbox b{display:block;font:800 22px/1 var(--display);text-transform:uppercase}
@@ -268,6 +285,11 @@ body.screen .bx{background:var(--ink2);border-color:var(--ink3);color:var(--crea
 body.screen .bx .r+.r{border-top-color:var(--ink3)}
 body.screen .bx .r.l,body.screen .bx .r.tbd{color:#5E6670}
 body.screen .bx.final{border-color:var(--red)}
+body.screen .bx{transition:opacity .4s,box-shadow .4s}
+body.screen .bx.dim{opacity:.38}
+body.screen .bx.act{border:2px solid var(--red);box-shadow:0 0 0 4px rgba(200,40,40,.18),0 8px 30px rgba(0,0,0,.45)}
+body.screen .bx.act.live{box-shadow:0 0 0 6px rgba(200,40,40,.3),0 8px 30px rgba(0,0,0,.45)}
+body.screen .bk .rt.dim{opacity:.4}
 body.screen .bk .rt{color:#8D949D}
 body.screen .bk .champbox{background:var(--red);border-left-color:var(--gold)}
 body.screen .bk .champbox small{color:#FBD9DA}
@@ -540,6 +562,33 @@ async function resetMatch(id) {
   await guard(() => store.update(patch));
 }
 
+const isLive = m => !isDone(m) && !m.bye && m.p1 && m.p2 && ((m.l1 || 0) + (m.l2 || 0) > 0);
+async function adjustLeg(id, side, d) {
+  const m = T.matches[id]; if (!m || !m.p1 || !m.p2 || m.bye) return;
+  const w = toWin(m), k = side === 1 ? "l1" : "l2";
+  const l = { l1: m.l1 || 0, l2: m.l2 || 0 }; l[k] += d;
+  if (l[k] < 0) return;
+  if (isDone(m)) {
+    if (d > 0) return;
+    const wk = m.winner === m.p1 ? "l1" : "l2";
+    if (k !== wk) return guard(() => store.update({ [`matches.${id}.${k}`]: l[k] }));
+    // vinnaren tappar en leg -> matchen öppnas igen
+    const patch = { ["matches." + id]: { ...m, ...l, status: "live", winner: null, doneAt: null } };
+    if (m.stage === "ko") {
+      const nx = nextOf(m);
+      if (nx) {
+        const n = T.matches[nx.id];
+        if (isDone(n) || isLive(n)) { toast("Nästa match har redan börjat – nollställ den först."); return; }
+        patch[`matches.${nx.id}.${nx.slot}`] = null;
+      } else { patch.champion = DELETE; patch.phase = "knockout"; }
+    }
+    return guard(() => store.update(patch));
+  }
+  if (l[k] > w) return;
+  if (l[k] === w) { if (await saveResult(id, l.l1, l.l2)) toast(`${name(side === 1 ? m.p1 : m.p2)} vann!`); return; }
+  return guard(() => store.update({ ["matches." + id]: { ...m, ...l, status: l.l1 + l.l2 ? "live" : "pending" } }));
+}
+
 /* ---------------- Schema-status ---------------- */
 function phaseProgress(kind) {
   const ph = T?.phase || "setup";
@@ -653,13 +702,13 @@ function viewSchedule() {
 }
 
 function matchRow(m, label) {
-  const me = myPlayer(), isMe = me && (m.p1 === me || m.p2 === me), d = isDone(m) && !m.bye;
+  const me = myPlayer(), isMe = me && (m.p1 === me || m.p2 === me), lv = isLive(m), d = (isDone(m) && !m.bye) || lv;
   const c = p => !isDone(m) ? "" : m.winner === p ? "w" : "l";
   const lab = label ? `<div class="lab">${m.stage === "group" ? "Grupp " + groupLetter(m.group) : roundName(m.round, T.ko?.rounds || m.round).replace("final", "f.")}</div>` : "";
   return `<div class="m ${isMe ? "me" : ""}" onclick="openMatch('${m.id}')">${lab}
     <div class="ps"><div class="p ${c(m.p1)}"><span>${esc(name(m.p1) || "Ej klar")}</span>${d ? `<span class="s">${m.l1}</span>` : ""}</div>
     <div class="p ${c(m.p2)}"><span>${esc(name(m.p2) || (m.bye ? "Walk-over" : "Ej klar"))}</span>${d ? `<span class="s">${m.l2}</span>` : ""}</div></div>
-    ${!d && isAdmin && m.p1 && m.p2 ? `<div class="go">Fyll i ›</div>` : ""}</div>`;
+    ${lv ? `<div class="go"><span class="ltag">Live</span></div>` : !d && isAdmin && m.p1 && m.p2 ? `<div class="go">Fyll i ›</div>` : ""}</div>`;
 }
 
 function viewGroups() {
@@ -698,16 +747,24 @@ function bracketHTML(o) {
   const W = R * bw + (R - 1) * cg + (T.champion || o.alwaysChamp ? cg + o.cw : 0), H = top + u * n1;
   let lines = "", boxes = "", titles = "";
   for (let r = 1; r <= R; r++) {
-    titles += `<div class="rt" style="left:${X(r)}px;top:0;width:${bw}px;font-size:${fs * .9}px">${roundName(r, R)}</div>`;
+    const actR = o.screen && T.phase !== "done" && Object.values(T.matches).some(m => m.stage === "ko" && m.round === r && m.p1 && m.p2 && !isDone(m) && !m.bye);
+    titles += `<div class="rt ${o.screen && T.phase !== "done" && !actR ? "dim" : ""}" style="left:${X(r)}px;top:0;width:${bw}px;font-size:${fs * .9}px">${roundName(r, R)}</div>`;
     for (let i = 0; i < B / 2 ** r; i++) {
       const m = T.matches[`k${r}-${i}`]; if (!m) continue;
       const x = X(r), y = Y(r, i);
-      const row = (p, s) => {
+      const live = isLive(m), open = m.p1 && m.p2 && !isDone(m) && !m.bye;
+      const ctl = o.admin && open;
+      const row = (p, s, sd) => {
         const cls = m.bye ? "" : isDone(m) ? (m.winner === p ? "w" : "l") : "";
-        return `<div class="r ${cls} ${p ? "" : "tbd"}" style="height:${rh}px;font-size:${fs}px"><span>${p ? esc(name(p)) : m.bye ? "Walk-over" : "–"}</span>${isDone(m) && !m.bye ? `<span class="s">${s}</span>` : ""}</div>`;
+        const sc = ctl ? `<span class="stp" onclick="event.stopPropagation()"><button onclick="adjustLeg('${m.id}',${sd},-1)" aria-label="Minus">−</button><b>${s || 0}</b><button onclick="adjustLeg('${m.id}',${sd},1)" aria-label="Plus">+</button></span>`
+          : (isDone(m) && !m.bye) ? `<span class="s">${s}</span>` : live ? `<span class="s lv">${s || 0}</span>` : "";
+        return `<div class="r ${cls} ${p ? "" : "tbd"}" style="height:${rh}px;font-size:${fs}px"><span>${p ? esc(name(p)) : m.bye ? "Walk-over" : "–"}</span>${sc}</div>`;
       };
-      const ready = o.admin && m.p1 && m.p2 && !isDone(m);
-      boxes += `<div class="bx ${r === R ? "final" : ""} ${m.bye ? "wo" : ""} ${ready ? "ready" : ""}" style="left:${x}px;top:${y}px;width:${bw}px" onclick="openMatch('${m.id}')">${row(m.p1, m.l1)}${row(m.p2, m.l2)}</div>`;
+      let st = "";
+      if (o.screen && T.phase !== "done") st = open ? "act" : "dim";
+      const ready = o.admin && open && !live;
+      if (live) boxes += `<span class="ltag lvtag" style="left:${x + 8}px;top:${y - fs * .55 - 4}px;font-size:${Math.max(10, fs * .55)}px">Live</span>`;
+      boxes += `<div class="bx ${r === R ? "final" : ""} ${m.bye ? "wo" : ""} ${ready ? "ready" : ""} ${live ? "live" : ""} ${st}" style="left:${x}px;top:${y}px;width:${bw}px" onclick="openMatch('${m.id}')">${row(m.p1, m.l1, 1)}${row(m.p2, m.l2, 2)}</div>`;
       if (r < R) {
         const x1 = x + bw, y1 = y + bh / 2, x2 = X(r + 1), y2 = Y(r + 1, Math.floor(i / 2)) + bh / 2, xm = x1 + cg / 2;
         const on = isDone(m) && !m.bye;
@@ -771,7 +828,7 @@ function viewScreen() {
   if (!T) { lbl = "Välkommen"; body = screenSched(); }
   else if (ph === "draw") { lbl = "Lottning"; body = screenDraw(); }
   else if (ph === "groups") { lbl = "Gruppspel"; body = screenGroups(); }
-  else if (ph === "knockout" || ph === "done") { lbl = ph === "done" ? "Vinnare" : "Slutspel"; body = `<div id="fitbox" style="position:absolute;inset:0"><div id="fitin" style="transform-origin:0 0;position:absolute">${bracketHTML({ bw: 260, rh: 44, gap: 26, cg: 56, top: 40, fs: 22, cw: 260, line: "#3A424C", alwaysChamp: true })}</div></div>`; }
+  else if (ph === "knockout" || ph === "done") { lbl = ph === "done" ? "Vinnare" : "Slutspel"; body = `<div id="fitbox" style="position:absolute;inset:0"><div id="fitin" style="transform-origin:0 0;position:absolute">${bracketHTML({ bw: 260, rh: 44, gap: 26, cg: 56, top: 40, fs: 22, cw: 260, line: "#3A424C", alwaysChamp: true, screen: true })}</div></div>`; }
   else { lbl = "Välkommen"; body = screenSched(); }
   return `<div class="scr"><div class="scr-top"><img class="b" src="brand/logo-badge.svg" alt=""><img class="w" src="brand/wordmark-light.svg" alt="">
     <div class="lbl"><b>${lbl}</b></div></div>
@@ -1044,29 +1101,37 @@ async function deleteTournament() {
 }
 
 /* ---------------- Modaler ---------------- */
-function modal(html) {
+let modalMatch = null;
+function modal(html, keep) {
+  if (keep && $("#modal")) { $("#modal .sheet").innerHTML = `<button class="x" onclick="closeModal()">${ic("x")}</button>${html}`; return; }
   closeModal();
   const d = document.createElement("div"); d.className = "modal"; d.id = "modal";
   d.innerHTML = `<div class="sheet"><button class="x" onclick="closeModal()">${ic("x")}</button>${html}</div>`;
   d.addEventListener("click", e => { if (e.target === d) closeModal(); });
   document.body.appendChild(d);
 }
-function closeModal() { $("#modal")?.remove(); }
-function openMatch(id) {
+function closeModal() { $("#modal")?.remove(); modalMatch = null; }
+function openMatch(id, refresh) {
   const m = T.matches[id]; if (!m) return;
   const lab = m.stage === "group" ? `Grupp ${groupLetter(m.group)} · Omgång ${m.round}` : roundName(m.round, T.ko.rounds);
-  const d = isDone(m) && !m.bye;
-  let h = `<div class="kicker">${lab}</div><div class="small muted">${fmtTxt(m)}</div>
-    <div class="vs"><div class="nm">${esc(name(m.p1) || "Ej klar")}</div>${d ? `<div class="sc num">${m.l1}–${m.l2}</div>` : `<div class="vsx">VS</div>`}<div class="nm">${esc(name(m.p2) || (m.bye ? "Walk-over" : "Ej klar"))}</div></div>`;
+  const d = isDone(m) && !m.bye, lv = isLive(m);
+  let h = `<div class="kicker">${lab}${lv ? ` <span class="ltag" style="margin-left:8px">Live</span>` : ""}</div><div class="small muted">${fmtTxt(m)}</div>
+    <div class="vs"><div class="nm">${esc(name(m.p1) || "Ej klar")}</div>${d || lv ? `<div class="sc num">${m.l1 || 0}–${m.l2 || 0}</div>` : `<div class="vsx">VS</div>`}<div class="nm">${esc(name(m.p2) || (m.bye ? "Walk-over" : "Ej klar"))}</div></div>`;
   if (isAdmin && m.p1 && m.p2 && !m.bye) {
     const w = toWin(m), u = unit(m);
     const btn = (a, b) => `<button class="${d && m.l1 === a && m.l2 === b ? "on" : ""}" onclick="saveResult('${id}',${a},${b}).then(ok=>ok&&(closeModal(),toast('Resultatet är sparat')))">${a}–${b}</button>`;
-    h += `<p class="small muted center" style="margin:14px 0 0">Tryck på slutresultatet (${u}). Först till ${w} vinner.</p>
+    if (m.stage === "ko") {
+      const sp = (p, sd, s) => `<div><div class="nm2">${esc(name(p))}</div><div class="ctl"><button onclick="adjustLeg('${id}',${sd},-1)">−</button><b>${s || 0}</b><button onclick="adjustLeg('${id}',${sd},1)">+</button></div></div>`;
+      h += `<p class="small muted center" style="margin:14px 0 0">Fyll i efter varje ${u.replace(/s$/, "")} – först till ${w} vinner. Publiken ser ställningen live.</p>
+        <div class="mstep">${sp(m.p1, 1, m.l1)}${sp(m.p2, 2, m.l2)}</div>
+        <p class="small muted center" style="margin:16px 0 0">…eller tryck direkt på slutresultatet:</p>`;
+    } else h += `<p class="small muted center" style="margin:14px 0 0">Tryck på slutresultatet (${u}). Först till ${w} vinner.</p>`;
+    h += `
       <div class="res"><div class="col"><div class="h">${esc(name(m.p1))} vann</div>${Array.from({ length: w }, (_, l) => btn(w, l)).join("")}</div>
       <div class="col"><div class="h">${esc(name(m.p2))} vann</div>${Array.from({ length: w }, (_, l) => btn(l, w)).join("")}</div></div>
       ${d ? `<div class="btns"><button class="btn danger block" onclick="if(confirm('Nollställ matchen?')){closeModal();resetMatch('${id}')}">Nollställ resultat</button></div>` : ""}`;
-  } else if (!d) h += `<p class="center muted small">Matchen är inte spelad än.</p>`;
-  modal(h);
+  } else if (!d && !lv) h += `<p class="center muted small">Matchen är inte spelad än.</p>`;
+  modal(h, refresh); modalMatch = id;
 }
 function openLogin() {
   if (user || (DEMO && isAdmin)) {
@@ -1093,7 +1158,7 @@ async function logout() {
 }
 
 /* ---------------- Start ---------------- */
-function onData(d) { T = d; loaded = true; readDenied = false; if (T?.phase !== "draw") stopAuto(); render(); }
+function onData(d) { T = d; loaded = true; readDenied = false; if (T?.phase !== "draw") stopAuto(); render(); if (modalMatch && $("#modal")) openMatch(modalMatch, true); }
 function onErr(e) {
   console.error(e); loaded = true;
   if (e.code === "permission-denied") { readDenied = true; T = null; render(true); }
