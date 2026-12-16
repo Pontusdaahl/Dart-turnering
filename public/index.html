@@ -302,6 +302,11 @@ body.screen .bk .rt.dim{opacity:.4}
 body.screen .bk .rt{color:#8D949D}
 body.screen .bk .champbox{background:var(--red);border-left-color:var(--gold)}
 body.screen .bk .champbox small{color:#FBD9DA}
+.live-ph{text-align:center;padding:48px 20px;background:var(--ink);color:var(--cream);border-color:var(--ink)}
+.live-ph b{display:block;font:800 26px/1.1 var(--display);text-transform:uppercase;margin:14px 0 8px}
+.live-ph .muted{color:#A9B0BA;margin:0}
+.live-ph .lv-ic{width:64px;height:64px;border-radius:50%;background:var(--ink3);display:grid;place-items:center;margin:0 auto}
+.live-ph .lv-ic svg.i{width:30px;height:30px;color:var(--red)}
 .tours{border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .tours .tr{display:flex;align-items:center;gap:10px;padding:10px 12px}
 .tours .tr+.tr{border-top:1px solid var(--line2)}
@@ -361,6 +366,7 @@ let db = null, auth = null, DELETE = { __del: 1 };
 /* ---------------- Ikoner ---------------- */
 const I = {
   schema: '<path d="M8 2v4M16 2v4M3 9h18"/><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M7 13h4M7 17h7"/>',
+  live: '<rect x="2" y="5" width="15" height="14" rx="2"/><path d="M17 10l5-3v10l-5-3"/>',
   tabell: '<path d="M4 6h16M4 12h16M4 18h16"/><path d="M8 4v16"/>',
   slutspel: '<path d="M3 5h5v5H3M3 14h5v5H3M8 7.5h3v9H8M11 12h4"/><path d="M15 9h6v6h-6z"/>',
   spelare: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
@@ -452,7 +458,7 @@ function clean(v) { return v === undefined ? null : JSON.parse(JSON.stringify(v)
 /* ---------------- Tillstånd ---------------- */
 let T = null, user = null, isAdmin = false, readDenied = false, loaded = false;
 const canEdit = () => isAdmin && !T?.closed;
-const ROUTES = ["schema", "tabell", "slutspel", "admin", "storskarm"];
+const ROUTES = ["schema", "tabell", "slutspel", "live", "admin", "storskarm"];
 let tab = routeFromHash();
 let pendingRender = false, autoTimer = null, lastRevealed = null;
 const myPlayer = () => localStorage.getItem("dart-me") || "";
@@ -547,9 +553,15 @@ function seedOrder(n) { let s = [1]; while (s.length < n) { const m = s.length *
 function roundName(r, R) { return ["Final", "Semifinal", "Kvartsfinal", "Åttondelsfinal", "Sextondelsfinal"][R - r] || `Omgång ${r}`; }
 function koFormat(r, R) { const s = S(); return r === R ? s.final : s.ko; }
 // Fast slutspelsstruktur: platserna bestäms av grupp + placering (Etta A möter Tvåa D osv.)
+// Grupper före lottningen: lika stora tomma grupper utifrån inställningar och antal spelare
+function plannedGroups() {
+  if (T.groups?.length) return T.groups.map(g => g.players.length);
+  const np = Object.keys(T.players || {}).length, G = np >= 2 ? Math.min(S().groupCount, Math.max(1, Math.floor(np / 2))) : S().groupCount;
+  return Array.from({ length: G }, (_, i) => np ? Math.floor(np / G) + (i < np % G ? 1 : 0) : 4);
+}
 function koPlan() {
-  const adv = S().advance, G = T.groups?.length || 0, seeds = [];
-  for (let r = 0; r < adv; r++) for (let gi = 0; gi < G; gi++) if (T.groups[gi].players.length > r) seeds.push({ group: gi, pos: r });
+  const adv = S().advance, sizes = plannedGroups(), G = sizes.length, seeds = [];
+  for (let r = 0; r < adv; r++) for (let gi = 0; gi < G; gi++) if (sizes[gi] > r) seeds.push({ group: gi, pos: r });
   if (seeds.length < 2) return null;
   let B = 2; while (B < seeds.length) B *= 2;
   const R = Math.log2(B), slots = seedOrder(B).map(x => seeds[x - 1] || null);
@@ -700,7 +712,7 @@ function scheduleStates() {
 }
 
 /* ---------------- Rendering: ram ---------------- */
-const TABS = [["schema", "Schema"], ["tabell", "Tabell"], ["slutspel", "Slutspel"], ["admin", "Admin"]];
+const TABS = [["schema", "Schema"], ["tabell", "Tabell"], ["slutspel", "Slutspel"], ["live", "Livestream"], ["admin", "Admin"]];
 function renderChrome() {
   const vis = TABS.filter(t => t[0] !== "admin" || isAdmin);
   $("#tabs").innerHTML = vis.map(([k, l]) => `<button class="${tab === k ? "on" : ""}" onclick="go('${k}')">${l}</button>`).join("");
@@ -735,6 +747,7 @@ function render(force) {
   if (tab === "storskarm") { v.innerHTML = viewScreen(); fitScreen(); return; }
   let h = DEMO ? `<div class="banner">Demoläge – data sparas bara i den här webbläsaren. Logga in med vad som helst för att testa admin.</div>` : "";
   if (readDenied) h += `<div class="card empty"><b>Inloggning krävs</b><button class="btn" onclick="openLogin()">Logga in</button></div>`;
+  else if (tab === "live") h += viewLive();
   else if (!T && tab !== "admin") h += viewHero() + `<div class="card empty"><b>Snart dags</b>Schemat publiceras inom kort.</div>`;
   else h += ({ schema: viewSchedule, tabell: viewGroups, slutspel: viewBracket, admin: viewAdmin }[tab] || viewSchedule)();
   v.innerHTML = h;
@@ -787,7 +800,15 @@ function matchRow(m, label) {
 function viewGroups() {
   const s = S();
   if (T.phase === "draw") return `<h2 class="sec">Lottning pågår</h2>` + drawGroupsHTML();
-  if (!T.groups?.length) return `<h2 class="sec">Lottning pågår</h2><div class="card empty"><b>Lottning pågår</b>Grupperna visas här så fort lottningen är klar.</div>`;
+  if (!T.groups?.length) {
+    const u = unit(s.group);
+    return `<h2 class="sec">Tabell<small>${fmtTxt(s.group)}</small></h2>
+      <p class="small muted" style="margin:-4px 0 14px">Lottningen är inte klar än – grupperna fylls i så fort spelarna är lottade. De ${s.advance} bästa i varje grupp går till slutspel.</p>
+      <div class="grid g2">${plannedGroups().map((n, gi) => `<div class="card flush gcard"><div class="gh"><h3>Grupp ${groupLetter(gi)}</h3><span class="small muted">Ej lottad</span></div>
+      <table class="t"><thead><tr><th>#</th><th class="nm">Spelare</th><th>S</th><th>V</th><th>F</th><th class="hide-sm">${u === "set" ? "Set" : "Legs"}</th><th>+/−</th><th>P</th></tr></thead><tbody>
+      ${Array.from({ length: n }, (_, i) => `<tr class="${i < s.advance ? "q" : ""}"><td class="pos">${i + 1}</td><td class="nm"><span class="muted">–</span></td><td>0</td><td>0</td><td>0</td><td class="hide-sm">0–0</td><td>0</td><td class="pts">0</td></tr>`).join("")}
+      </tbody></table></div>`).join("")}</div>`;
+  }
   const me = myPlayer(), u = unit(s.group);
   return `<h2 class="sec">Tabell<small>${fmtTxt(s.group)}</small></h2>
     <p class="small muted" style="margin:-4px 0 14px">Vinst ger 2 poäng. Vid lika poäng avgör ${u}skillnad, vunna ${u} och inbördes möte. De ${s.advance} bästa i varje grupp går till slutspel.</p>
@@ -801,6 +822,12 @@ function viewGroups() {
       ${rounds.map(r => `<div class="rh">Omgång ${r}</div>` + ms.filter(m => m.round === r).map(m => matchRow(m)).join("")).join("")}
       </details></div>`;
     }).join("") + `</div>`;
+}
+function viewLive() {
+  const e = T ? ev() : {};
+  return `<h2 class="sec">Livestream</h2><div class="card live-ph"><div class="lv-ic">${ic("live")}</div>
+    <b>Livestreamen har inte börjat än</b>
+    <p class="small muted">Här kan du följa turneringen live när sändningen startar${e.date ? ` den ${new Date(e.date + "T12:00").toLocaleDateString("sv-SE", { day: "numeric", month: "long", year: "numeric" })}` : ""}.</p></div>`;
 }
 function drawGroupsHTML() {
   const D = T.draw, n = D.revealed, G = D.G;
@@ -872,7 +899,7 @@ function viewBracket() {
     const fs = bw < 90 ? 11 : 12.5;
     opts = { bw, rh: fs < 12 ? 22 : 25, gap: 14, cg, top: 24, fs, cw: bw, line: "#CFC9BD", compact: true };
   } else opts = { bw: 190, rh: 32, gap: 20, cg: 40, top: 30, fs: 14, cw: 180, line: "#CFC9BD", admin: canEdit() };
-  const note = pre ? `<p class="small muted" style="margin:-4px 0 12px">Trädet fylls i så fort en grupp är färdigspelad. De ${s.advance} bästa i varje grupp går vidare.</p>` : "";
+  const note = pre ? `<p class="small muted" style="margin:-4px 0 12px">${T.groups?.length ? "Trädet fylls i så fort en grupp är färdigspelad." : "Trädet fylls i under gruppspelet."} De ${s.advance} bästa i varje grupp går vidare.</p>` : "";
   return `<h2 class="sec">Slutspel<small>${fmtTxt(s.ko)} · Final: bäst av ${s.final.bestOf} ${unit(s.final)}</small></h2>${note}
     <div class="card" style="padding:${compact ? "14px 10px 10px" : "16px 8px 8px 16px"}"><div class="bwrap ${compact ? "fit" : ""}">${bracketHTML({ ...opts, ...src })}</div></div>
     ${canEdit() && T.ko ? koToFill() : ""}`;
