@@ -1,14 +1,17 @@
-# Dart-turnering
+# Örkelljunga Dart Festival 2027
 
-Webbapp för en dart-turnering (gruppspel + slutspel) med live-resultat i mobilen.
-**Adress:** https://pontusdaahl.github.io/Dart-turnering/
+Webbapp för dart-turneringen (gruppspel + slutspel). **Adress:** https://dartfestival.se
 
-- **Tittare** öppnar länken och ser allt direkt, utan att logga in: live-ställningar, grupptabeller, slutspelsträd och statistik.
-- **Admin** loggar in (🔒 uppe till höger) och kan lägga till spelare, lotta grupper, starta slutspel och fylla i resultat (antingen live-scoring kast för kast eller bara antal legs).
-- Matchformat: 301 / 501 / 701, single eller double out, bäst av 1–11 legs (separat för gruppspel, slutspel och final).
-- Lägg på hemskärmen: Safari → Dela → *Lägg till på hemskärmen* (iPhone), Chrome → ⋮ → *Lägg till på startskärmen* (Android).
-
-Tills Firebase är inlagt körs appen i **demoläge**, där data bara sparas i den egna webbläsaren.
+- **Schema** (startsida): tider för incheckning, lottning, gruppspel, slutspel och final, med status i realtid.
+- **Tabell**: grupptabeller och alla gruppmatcher.
+- **Slutspel**: slutspelsträd.
+- **Spelare**: följ en spelare och se dennes matcher.
+- **Storskärm**: `https://dartfestival.se/#storskarm` på datorn som är kopplad till TV/projektor. Visar lottningen live,
+  sedan grupptabellerna och till sist slutspelsträdet. Admin styr lottningen från mobilen (Admin → Starta lottning på storskärm).
+- **Admin** (logga in): evenemang, schema, spelare, upplägg (301/501/701, single/double out, legs eller set, bäst av X)
+  och resultat (tryck på en match → tryck på slutresultatet).
+- Logotyp och grafik finns i `public/brand/` (SVG + PNG i 1024 och 3000 px).
+- Testa utan att röra databasen: lägg till `?demo` i adressen.
 
 ---
 
