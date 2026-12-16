@@ -239,8 +239,8 @@ body.screen main{max-width:none;padding:0;height:100vh}
 .scr-body{flex:1;min-height:0;position:relative}
 .fsbtn{position:fixed;right:14px;bottom:14px;background:var(--ink3);color:#C9CED4;border:0;border-radius:8px;padding:8px 12px;font-size:13px;opacity:.6;z-index:5}
 .fsbtn:hover{opacity:1}
-.scr-ctl{position:fixed;left:50%;bottom:2.4vh;transform:translateX(-50%);display:flex;gap:10px;z-index:6;opacity:.35;transition:opacity .2s}
-.scr-ctl:hover{opacity:1}
+.scr-ctl{display:flex;justify-content:center;gap:10px;height:7vh;margin-top:2vh}
+.sg.withctl{height:calc(100% - 37.6vh)}
 .scr-ctl button{border:0;border-radius:10px;padding:1.4vh 2.2vw;font:700 2.4vh var(--display);letter-spacing:.12em;text-transform:uppercase;background:var(--ink3);color:var(--cream)}
 .scr-ctl button.go{background:var(--red);color:#fff}
 .spot{height:26vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border-bottom:1px solid var(--ink3);margin-bottom:2.6vh}
@@ -785,19 +785,22 @@ function screenDraw() {
   if (n === 0) spot = `<div class="g">Lottning</div><div class="n">Snart börjar vi</div><div class="c">${total} spelare · ${G} grupper</div>`;
   else if (n >= total) spot = `<div class="g">Klart</div><div class="n">Lottningen är klar</div><div class="c">Lycka till alla!</div>`;
   else spot = `<div class="g">Grupp ${groupLetter(D.group[n - 1])}</div><div class="n">${esc(name(D.order[n - 1]))}</div><div class="c">Spelare ${n} av ${total}</div>`;
-  const cols = G <= 4 ? G : Math.ceil(G / 2);
+  const cols = G <= 6 ? G : Math.ceil(G / 2), rows = Math.ceil(G / cols);
   const ctl = !isAdmin ? "" : `<div class="scr-ctl">${n > 0 ? `<button onclick="drawUndo()">Ångra</button>` : ""}${n < total
     ? `<button class="go" onclick="drawNext()">Dra nästa spelare ›</button>`
     : `<button class="go" onclick="finishDraw()">Klart – starta gruppspelet</button>`}</div>`;
-  return ctl + `<div class="spot ${fresh ? "pop" : ""}">${spot}</div>
-    <div class="sg" style="grid-template-columns:repeat(${cols},1fr)">${groups.map((g, gi) => `<div class="sgc"><h4>Grupp ${groupLetter(gi)}</h4>
-      ${Array.from({ length: size }, (_, k) => g[k] ? `<div class="sl ${g[k].i === n - 1 ? "new" : ""}">${esc(name(g[k].id))}</div>` : `<div class="sl e">—</div>`).join("")}</div>`).join("")}</div>`;
+  const gridVh = 100 - 4.4 - 11.4 - 28.6 - (ctl ? 9 : 0);
+  const cardVh = (gridVh - (rows - 1) * 2.5) / rows;
+  const slot = Math.max(2.2, Math.min(5.2, (cardVh - 8) / size)), slSt = `style="height:${slot}vh;line-height:${slot}vh;padding:0;font-size:${(slot * 0.62).toFixed(2)}vh"`;
+  return `<div class="spot ${fresh ? "pop" : ""}">${spot}</div>
+    <div class="sg ${ctl ? "withctl" : ""}" style="grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr)">${groups.map((g, gi) => `<div class="sgc"><h4>Grupp ${groupLetter(gi)}</h4>
+      ${Array.from({ length: size }, (_, k) => g[k] ? `<div class="sl ${g[k].i === n - 1 ? "new" : ""}" ${slSt}>${esc(name(g[k].id))}</div>` : `<div class="sl e" ${slSt}>—</div>`).join("")}</div>`).join("")}</div>${ctl}`;
 }
 function screenGroups() {
   const s = S(), G = T.groups.length, cols = G <= 4 ? G : Math.ceil(G / 2);
   return `<div class="sg" style="height:100%;grid-template-columns:repeat(${cols},1fr)">${T.groups.map((g, gi) => `<div class="sgc"><h4>Grupp ${groupLetter(gi)}</h4>
-    <table class="stbl"><thead><tr><th></th><th class="nm"></th><th>S</th><th>+/−</th><th>P</th></tr></thead><tbody>
-    ${standings(gi).map((r, i) => `<tr class="${i < s.advance ? "q" : ""}"><td>${i + 1}</td><td class="nm">${esc(name(r.id))}</td><td>${r.pl}</td><td>${r.lf - r.la > 0 ? "+" : ""}${r.lf - r.la}</td><td class="pts">${r.pts}</td></tr>`).join("")}
+    <table class="stbl"><thead><tr><th></th><th class="nm"></th><th>S</th><th>V</th><th>${unit(s.group) === "set" ? "Set" : "Legs"}</th><th>P</th></tr></thead><tbody>
+    ${standings(gi).map((r, i) => `<tr class="${i < s.advance ? "q" : ""}"><td>${i + 1}</td><td class="nm">${esc(name(r.id))}</td><td>${r.pl}</td><td>${r.w}</td><td>${r.lf}–${r.la}</td><td class="pts">${r.pts}</td></tr>`).join("")}
     </tbody></table></div>`).join("")}</div>`;
 }
 function fitScreen() {
