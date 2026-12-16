@@ -186,6 +186,7 @@ details.ms[open] summary::after{content:"Dölj"}
 .bx .r.tbd{color:var(--mut2);font-style:italic}
 .bx.final{border:2px solid var(--ink)}
 .bx.wo{opacity:.55}
+.bx.ready{border:2px dashed var(--red)}
 .bk .champbox{position:absolute;background:var(--ink);color:var(--cream);border-radius:8px;padding:10px 14px;display:flex;align-items:center;gap:10px;border-left:4px solid var(--gold)}
 .bk .champbox svg.i{color:var(--gold);width:26px;height:26px}
 .bk .champbox b{display:block;font:800 22px/1 var(--display);text-transform:uppercase}
@@ -705,7 +706,8 @@ function bracketHTML(o) {
         const cls = m.bye ? "" : isDone(m) ? (m.winner === p ? "w" : "l") : "";
         return `<div class="r ${cls} ${p ? "" : "tbd"}" style="height:${rh}px;font-size:${fs}px"><span>${p ? esc(name(p)) : m.bye ? "Walk-over" : "–"}</span>${isDone(m) && !m.bye ? `<span class="s">${s}</span>` : ""}</div>`;
       };
-      boxes += `<div class="bx ${r === R ? "final" : ""} ${m.bye ? "wo" : ""}" style="left:${x}px;top:${y}px;width:${bw}px" onclick="openMatch('${m.id}')">${row(m.p1, m.l1)}${row(m.p2, m.l2)}</div>`;
+      const ready = o.admin && m.p1 && m.p2 && !isDone(m);
+      boxes += `<div class="bx ${r === R ? "final" : ""} ${m.bye ? "wo" : ""} ${ready ? "ready" : ""}" style="left:${x}px;top:${y}px;width:${bw}px" onclick="openMatch('${m.id}')">${row(m.p1, m.l1)}${row(m.p2, m.l2)}</div>`;
       if (r < R) {
         const x1 = x + bw, y1 = y + bh / 2, x2 = X(r + 1), y2 = Y(r + 1, Math.floor(i / 2)) + bh / 2, xm = x1 + cg / 2;
         const on = isDone(m) && !m.bye;
@@ -728,9 +730,15 @@ function viewBracket() {
     return `<h2 class="sec">Slutspel</h2><div class="card empty"><b>Slutspelet har inte börjat</b>Trädet visas här när gruppspelet är klart.</div>${pre}`;
   }
   return `<h2 class="sec">Slutspel<small>${fmtTxt(s.ko)} · Final: bäst av ${s.final.bestOf} ${unit(s.final)}</small></h2>
-    <div class="card" style="padding:16px 8px 8px 16px"><div class="bwrap">${bracketHTML({ bw: 190, rh: 32, gap: 20, cg: 40, top: 30, fs: 14, cw: 180, line: "#CFC9BD" })}</div></div>`;
+    <div class="card" style="padding:16px 8px 8px 16px"><div class="bwrap">${bracketHTML({ bw: 190, rh: 32, gap: 20, cg: 40, top: 30, fs: 14, cw: 180, line: "#CFC9BD", admin: isAdmin })}</div></div>
+    ${isAdmin ? koToFill() : ""}`;
 }
 
+function koToFill() {
+  const R = T.ko.rounds, open = koMatches().filter(m => m.p1 && m.p2 && !isDone(m)).sort((a, b) => a.round - b.round || a.idx - b.idx);
+  if (!open.length) return T.champion ? "" : `<p class="small muted">Inga matcher att fylla i just nu – väntar på tidigare omgångar.</p>`;
+  return `<h2 class="sec">Fyll i resultat<small>Tryck på en match</small></h2><div class="card flush">${open.map(m => matchRow(m, true)).join("")}</div>`;
+}
 function viewPlayers() {
   const ps = Object.entries(T.players || {}).sort((a, b) => a[1].name.localeCompare(b[1].name, "sv"));
   if (!ps.length) return `<div class="card empty"><b>Inga spelare än</b></div>`;
