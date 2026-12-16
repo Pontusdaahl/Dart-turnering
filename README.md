@@ -71,21 +71,36 @@ Förslag för 20–32 spelare: **4 grupper, 2 vidare** ger kvartsfinal (8 spelar
 
 ---
 
-## Egen domän
+## Egen domän (Loopia) + hosting på Cloudflare Pages
 
-Appen använder bara relativa sökvägar och fungerar därför direkt på en egen domän.
+Appen använder bara relativa sökvägar och fungerar därför direkt på vilken domän som helst.
 
-1. Köp domänen hos valfri registrar (t.ex. Loopia, One.com, Namecheap eller Cloudflare).
-2. Lägg in DNS-poster hos registraren:
-   - **Subdomän**, t.ex. `dart.dindoman.se` (enklast, rekommenderas):
-     `CNAME`  `dart` → `pontusdaahl.github.io`
-   - **Hela domänen**, t.ex. `dindoman.se`: fyra `A`-poster för `@` →
-     `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`,
-     plus `CNAME` `www` → `pontusdaahl.github.io`.
-3. GitHub → repot → **Settings → Pages → Custom domain** → skriv domänen → **Save**
-   (GitHub skapar då en fil `CNAME` i repot). Vänta tills DNS-kontrollen blir grön och bocka i **Enforce HTTPS**.
-4. Firebase → **Authentication → Settings → Authorized domains** → lägg till den nya domänen.
-5. Den gamla github.io-adressen skickas automatiskt vidare till den nya domänen.
-   Den som redan lagt appen på hemskärmen behöver lägga till den igen från den nya adressen.
+### 1. Köp domänen i Loopia
+Köp domänen som vanligt i Loopia, t.ex. `dindoman.se`.
 
-Tips: verifiera domänen under GitHub → ditt konto → **Settings → Pages → Add a domain**, så kan ingen annan kapa den.
+### 2. Lägg domänen i Cloudflare (DNS)
+1. Cloudflare → **Add a domain** → skriv domänen → välj gratisplanen (**Free**).
+2. Cloudflare visar två namnservrar, t.ex. `xxx.ns.cloudflare.com` och `yyy.ns.cloudflare.com`.
+3. Loopia Kundzon → domänen → **Namnservrar / DNS** → välj egna namnservrar → klistra in Cloudflares två → spara.
+4. Vänta tills Cloudflare visar domänen som **Active** (oftast inom en timme, ibland upp till ett dygn).
+
+### 3. Publicera appen med Cloudflare Pages
+1. Cloudflare → **Workers & Pages** → **Create** → fliken **Pages** → **Connect to Git** (eller *Import an existing Git repository*).
+2. Koppla GitHub-kontot och välj repot `Dart-turnering`.
+3. Inställningar:
+   - Production branch: `main`
+   - Framework preset: **None**
+   - Build command: *(tomt)*
+   - Build output directory: `/`
+4. **Save and Deploy**. Appen hamnar på `https://dart-turnering.pages.dev` (eller liknande).
+   Varje push till `main` publiceras sedan automatiskt.
+
+### 4. Koppla domänen
+1. Pages-projektet → **Custom domains** → **Set up a custom domain** → t.ex. `dart.dindoman.se` (eller `dindoman.se`).
+2. Cloudflare skapar DNS-posten och HTTPS-certifikatet automatiskt.
+
+### 5. Firebase
+**Authentication → Settings → Authorized domains** → lägg till den egna domänen (t.ex. `dart.dindoman.se`)
+och gärna även `dart-turnering.pages.dev`.
+
+GitHub Pages behövs då inte. Hoppa över steg 7 ovan.
