@@ -239,9 +239,13 @@ body.screen main{max-width:none;padding:0;height:100vh}
 .scr-body{flex:1;min-height:0;position:relative}
 .fsbtn{position:fixed;right:14px;bottom:14px;background:var(--ink3);color:#C9CED4;border:0;border-radius:8px;padding:8px 12px;font-size:13px;opacity:.6;z-index:5}
 .fsbtn:hover{opacity:1}
+.scr-ctl{position:fixed;left:50%;bottom:2.4vh;transform:translateX(-50%);display:flex;gap:10px;z-index:6;opacity:.35;transition:opacity .2s}
+.scr-ctl:hover{opacity:1}
+.scr-ctl button{border:0;border-radius:10px;padding:1.4vh 2.2vw;font:700 2.4vh var(--display);letter-spacing:.12em;text-transform:uppercase;background:var(--ink3);color:var(--cream)}
+.scr-ctl button.go{background:var(--red);color:#fff}
 .spot{height:26vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border-bottom:1px solid var(--ink3);margin-bottom:2.6vh}
 .spot .g{font:700 3.4vh var(--display);letter-spacing:.3em;text-transform:uppercase;color:var(--red)}
-.spot .n{font:800 12vh/1 var(--display);text-transform:uppercase;letter-spacing:.01em;margin:.6vh 0}
+.spot .n{font:800 12vh/1.12 var(--display);text-transform:uppercase;letter-spacing:.01em;margin:1.8vh 0 .4vh}
 .spot .c{font:600 2.2vh var(--display);letter-spacing:.2em;text-transform:uppercase;color:#8D949D}
 .spot.pop .n{animation:pop .9s cubic-bezier(.2,.9,.25,1.2)}
 .spot.pop .g{animation:fadeup .6s ease}
@@ -592,6 +596,11 @@ function renderChrome() {
 function go(t) { tab = t; if (location.hash.slice(1) !== t) location.hash = t; window.scrollTo(0, 0); render(true); }
 window.addEventListener("hashchange", () => { const t = routeFromHash(); if (t !== tab) { tab = t; render(true); } });
 window.addEventListener("resize", () => { if (tab === "storskarm") fitScreen(); });
+document.addEventListener("keydown", e => {
+  if (tab !== "storskarm" || !isAdmin || T?.phase !== "draw" || e.repeat) return;
+  if (e.key === " " || e.key === "ArrowRight" || e.key === "Enter" || e.key === "PageDown") { e.preventDefault(); if (T.draw.revealed < T.draw.order.length) drawNext(); }
+  else if (e.key === "ArrowLeft" || e.key === "Backspace" || e.key === "PageUp") { e.preventDefault(); drawUndo(); }
+});
 
 function render(force) {
   renderChrome();
@@ -777,7 +786,10 @@ function screenDraw() {
   else if (n >= total) spot = `<div class="g">Klart</div><div class="n">Lottningen är klar</div><div class="c">Lycka till alla!</div>`;
   else spot = `<div class="g">Grupp ${groupLetter(D.group[n - 1])}</div><div class="n">${esc(name(D.order[n - 1]))}</div><div class="c">Spelare ${n} av ${total}</div>`;
   const cols = G <= 4 ? G : Math.ceil(G / 2);
-  return `<div class="spot ${fresh ? "pop" : ""}">${spot}</div>
+  const ctl = !isAdmin ? "" : `<div class="scr-ctl">${n > 0 ? `<button onclick="drawUndo()">Ångra</button>` : ""}${n < total
+    ? `<button class="go" onclick="drawNext()">Dra nästa spelare ›</button>`
+    : `<button class="go" onclick="finishDraw()">Klart – starta gruppspelet</button>`}</div>`;
+  return ctl + `<div class="spot ${fresh ? "pop" : ""}">${spot}</div>
     <div class="sg" style="grid-template-columns:repeat(${cols},1fr)">${groups.map((g, gi) => `<div class="sgc"><h4>Grupp ${groupLetter(gi)}</h4>
       ${Array.from({ length: size }, (_, k) => g[k] ? `<div class="sl ${g[k].i === n - 1 ? "new" : ""}">${esc(name(g[k].id))}</div>` : `<div class="sl e">—</div>`).join("")}</div>`).join("")}</div>`;
 }
