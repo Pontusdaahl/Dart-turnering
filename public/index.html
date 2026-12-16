@@ -172,16 +172,25 @@ details.ms[open] summary::after{content:"Dölj"}
 
 /* ---------- Slutspelsträd ---------- */
 .bwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;padding:4px 2px 12px}
+.bwrap.fit{overflow:visible;padding:4px 0 6px}
+.bwrap.fit .bx .r{padding:0 6px;gap:4px}
+.bwrap.fit .rt{letter-spacing:.08em}
+.bk .champbox.sm{padding:6px 8px;gap:6px;border-left-width:3px}
+.bk .champbox.sm svg.i{width:18px;height:18px}
+.bk .champbox.sm b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bk .champbox.sm>div{min-width:0}
+.bk .champbox.sm small{font-size:9px}
+.bk .champbox.xs svg.i{display:none}
 .bk{position:relative;margin:0 auto}
 .bk svg.lines{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 .bk .rt{position:absolute;font:700 13px var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--mut);text-align:center}
 .bx{position:absolute;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;cursor:pointer;box-shadow:0 1px 2px rgba(16,20,24,.04)}
 .bx:hover{border-color:#C9C3B7}
-.bx .r{display:flex;align-items:center;gap:8px;padding:0 10px;border-left:3px solid transparent}
+.bx .r{display:flex;align-items:center;gap:8px;padding:0 10px}
 .bx .r+.r{border-top:1px solid var(--line2)}
 .bx .r span:first-child{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bx .r .s{font-weight:700;font-variant-numeric:tabular-nums}
-.bx .r.w{font-weight:700;border-left-color:var(--red)}
+.bx .r.w{font-weight:700;box-shadow:inset 0 0 0 2px var(--red);border-radius:7px}
 .bx .r.l{color:var(--mut2)}
 .bx .r.tbd{color:var(--mut2);font-style:italic}
 .bx.final{border:2px solid var(--ink)}
@@ -293,6 +302,13 @@ body.screen .bk .rt.dim{opacity:.4}
 body.screen .bk .rt{color:#8D949D}
 body.screen .bk .champbox{background:var(--red);border-left-color:var(--gold)}
 body.screen .bk .champbox small{color:#FBD9DA}
+.scr-champ{display:grid;grid-template-columns:auto 1fr;gap:5vw;align-items:center;height:100%;padding:0 2vw}
+.scr-champ img{height:58vh;animation:pop .9s cubic-bezier(.2,1.4,.4,1) both}
+.scr-champ .k{display:flex;align-items:center;gap:1.4vh;font:700 3.6vh var(--display);letter-spacing:.22em;text-transform:uppercase;color:var(--gold);animation:fadeup .6s .3s both}
+.scr-champ .k svg.i{width:5vh;height:5vh}
+.scr-champ .n{font:800 17vh/.95 var(--display);text-transform:uppercase;color:var(--cream);margin:2.4vh 0;animation:pop .8s .5s both;overflow-wrap:anywhere}
+.scr-champ .f{font:600 4vh var(--display);color:#A9B0BA;text-transform:uppercase;letter-spacing:.05em;animation:fadeup .6s .9s both}
+.scr-champ .f b{color:var(--red)}
 .scr-sched{display:grid;grid-template-columns:auto 1fr;gap:4vh 4vw;align-items:center;height:100%}
 .scr-sched img{height:56vh}
 .scr-sched .row2{display:grid;grid-template-columns:12vh 1fr;gap:0 2vw;padding:1.4vh 0;border-bottom:1px solid var(--ink3);align-items:baseline}
@@ -401,7 +417,7 @@ function clean(v) { return v === undefined ? null : JSON.parse(JSON.stringify(v)
 
 /* ---------------- Tillstånd ---------------- */
 let T = null, user = null, isAdmin = false, readDenied = false, loaded = false;
-const ROUTES = ["schema", "tabell", "slutspel", "spelare", "admin", "storskarm"];
+const ROUTES = ["schema", "tabell", "slutspel", "admin", "storskarm"];
 let tab = routeFromHash();
 let pendingRender = false, autoTimer = null, lastRevealed = null;
 const myPlayer = () => localStorage.getItem("dart-me") || "";
@@ -495,15 +511,13 @@ function buildGroupMatches(groups) {
 function seedOrder(n) { let s = [1]; while (s.length < n) { const m = s.length * 2; s = s.flatMap(x => [x, m + 1 - x]); } return s; }
 function roundName(r, R) { return ["Final", "Semifinal", "Kvartsfinal", "Åttondelsfinal", "Sextondelsfinal"][R - r] || `Omgång ${r}`; }
 function koFormat(r, R) { const s = S(); return r === R ? s.final : s.ko; }
-function buildKnockout() {
-  const adv = S().advance, seeds = [], tables = T.groups.map((_, gi) => standings(gi));
-  for (let r = 0; r < adv; r++) {
-    seeds.push(...tables.map((t, gi) => t[r] ? { ...t[r], group: gi } : null).filter(Boolean)
-      .sort((a, b) => b.pts - a.pts || (b.lf - b.la) - (a.lf - a.la) || b.lf - a.lf));
-  }
-  if (seeds.length < 2) throw new Error("För få spelare till slutspel");
+// Fast slutspelsstruktur: platserna bestäms av grupp + placering (Etta A möter Tvåa D osv.)
+function koPlan() {
+  const adv = S().advance, G = T.groups?.length || 0, seeds = [];
+  for (let r = 0; r < adv; r++) for (let gi = 0; gi < G; gi++) if (T.groups[gi].players.length > r) seeds.push({ group: gi, pos: r });
+  if (seeds.length < 2) return null;
   let B = 2; while (B < seeds.length) B *= 2;
-  const R = Math.log2(B), slots = seedOrder(B).map(s => seeds[s - 1] || null);
+  const R = Math.log2(B), slots = seedOrder(B).map(x => seeds[x - 1] || null);
   const clash = (a, b) => a && b && a.group === b.group;
   for (let p = 0; p < B / 2; p++) {
     if (!clash(slots[2 * p], slots[2 * p + 1])) continue;
@@ -514,20 +528,38 @@ function buildKnockout() {
       }
     }
   }
-  const ko = {};
+  return { R, B, slots };
+}
+const POS = ["Etta", "Tvåa", "Trea", "Fyra", "Femma", "Sexa"];
+const slotLabel = (sl, short) => `${POS[sl.pos] || sl.pos + 1 + ":a"} ${short ? "" : "grupp "}${groupLetter(sl.group)}`;
+function groupDone(gi) { const g = allMatches().filter(m => m.stage === "group" && m.group === gi); return g.length > 0 && g.every(isDone); }
+function koFromPlan(plan, fill, ph) {
+  const { R, B, slots } = plan, ko = {};
   for (let r = 1; r <= R; r++) for (let i = 0; i < B / 2 ** r; i++) {
     const id = `k${r}-${i}`;
     ko[id] = { id, stage: "ko", round: r, idx: i, p1: null, p2: null, l1: 0, l2: 0, status: "pending", winner: null, ...koFormat(r, R) };
-    if (r === 1) { ko[id].p1 = slots[2 * i]?.id || null; ko[id].p2 = slots[2 * i + 1]?.id || null; }
-  }
-  for (let i = 0; i < B / 2; i++) {
-    const m = ko[`k1-${i}`];
-    if (!!m.p1 !== !!m.p2) {
-      m.status = "done"; m.bye = true; m.winner = m.p1 || m.p2;
-      if (R > 1) ko[`k2-${Math.floor(i / 2)}`][i % 2 ? "p2" : "p1"] = m.winner;
+    if (r === 1) {
+      [0, 1].forEach(k => { const sl = slots[2 * i + k], key = k ? "p2" : "p1"; if (sl) { ko[id][key] = fill(sl); if (ph) ph[id + "." + key] = sl; } });
     }
   }
-  return { ko, R, B };
+  for (let i = 0; i < B / 2; i++) {
+    const m = ko[`k1-${i}`], a = slots[2 * i], b = slots[2 * i + 1];
+    if (!!a !== !!b) {
+      m.status = "done"; m.bye = true; m.winner = m.p1 || m.p2;
+      if (R > 1) { const nid = `k2-${Math.floor(i / 2)}`, key = i % 2 ? "p2" : "p1"; ko[nid][key] = m.winner; if (ph) ph[nid + "." + key] = a || b; }
+    }
+  }
+  return ko;
+}
+function buildKnockout() {
+  const plan = koPlan(); if (!plan) throw new Error("För få spelare till slutspel");
+  return { ko: koFromPlan(plan, sl => standings(sl.group)[sl.pos]?.id || null), R: plan.R, B: plan.B };
+}
+// Förhandsvisning av trädet under gruppspelet – fylls i när en grupp är färdigspelad
+function koPreview() {
+  const plan = koPlan(); if (!plan) return null;
+  const ph = {}, M = koFromPlan(plan, sl => groupDone(sl.group) ? standings(sl.group)[sl.pos]?.id || null : null, ph);
+  return { M, K: { rounds: plan.R, size: plan.B }, ph };
 }
 
 /* ---------------- Resultat ---------------- */
@@ -562,7 +594,8 @@ async function resetMatch(id) {
   await guard(() => store.update(patch));
 }
 
-const isLive = m => !isDone(m) && !m.bye && m.p1 && m.p2 && ((m.l1 || 0) + (m.l2 || 0) > 0);
+const hasLegs = m => (m.l1 || 0) + (m.l2 || 0) > 0;
+const isLive = m => !isDone(m) && !m.bye && m.p1 && m.p2 && (m.stage === "ko" ? T.phase === "knockout" : hasLegs(m));
 async function adjustLeg(id, side, d) {
   const m = T.matches[id]; if (!m || !m.p1 || !m.p2 || m.bye) return;
   const w = toWin(m), k = side === 1 ? "l1" : "l2";
@@ -578,7 +611,7 @@ async function adjustLeg(id, side, d) {
       const nx = nextOf(m);
       if (nx) {
         const n = T.matches[nx.id];
-        if (isDone(n) || isLive(n)) { toast("Nästa match har redan börjat – nollställ den först."); return; }
+        if (isDone(n) || hasLegs(n)) { toast("Nästa match har redan börjat – nollställ den först."); return; }
         patch[`matches.${nx.id}.${nx.slot}`] = null;
       } else { patch.champion = DELETE; patch.phase = "knockout"; }
     }
@@ -631,7 +664,7 @@ function scheduleStates() {
 }
 
 /* ---------------- Rendering: ram ---------------- */
-const TABS = [["schema", "Schema"], ["tabell", "Tabell"], ["slutspel", "Slutspel"], ["spelare", "Spelare"], ["admin", "Admin"]];
+const TABS = [["schema", "Schema"], ["tabell", "Tabell"], ["slutspel", "Slutspel"], ["admin", "Admin"]];
 function renderChrome() {
   const vis = TABS.filter(t => t[0] !== "admin" || isAdmin);
   $("#tabs").innerHTML = vis.map(([k, l]) => `<button class="${tab === k ? "on" : ""}" onclick="go('${k}')">${l}</button>`).join("");
@@ -645,7 +678,11 @@ function renderChrome() {
 }
 function go(t) { tab = t; if (location.hash.slice(1) !== t) location.hash = t; window.scrollTo(0, 0); render(true); }
 window.addEventListener("hashchange", () => { const t = routeFromHash(); if (t !== tab) { tab = t; render(true); } });
-window.addEventListener("resize", () => { if (tab === "storskarm") fitScreen(); });
+let lastW = window.innerWidth, rzT = null;
+window.addEventListener("resize", () => {
+  if (tab === "storskarm") fitScreen();
+  else if (tab === "slutspel" && Math.abs(window.innerWidth - lastW) > 20) { clearTimeout(rzT); rzT = setTimeout(() => { lastW = window.innerWidth; render(true); }, 150); }
+});
 document.addEventListener("keydown", e => {
   if (tab !== "storskarm" || !isAdmin || T?.phase !== "draw" || e.repeat) return;
   if (e.key === " " || e.key === "ArrowRight" || e.key === "Enter" || e.key === "PageDown") { e.preventDefault(); if (T.draw.revealed < T.draw.order.length) drawNext(); }
@@ -663,7 +700,7 @@ function render(force) {
   let h = DEMO ? `<div class="banner">Demoläge – data sparas bara i den här webbläsaren. Logga in med vad som helst för att testa admin.</div>` : "";
   if (readDenied) h += `<div class="card empty"><b>Inloggning krävs</b><button class="btn" onclick="openLogin()">Logga in</button></div>`;
   else if (!T && tab !== "admin") h += viewHero() + `<div class="card empty"><b>Snart dags</b>Schemat publiceras inom kort.</div>`;
-  else h += ({ schema: viewSchedule, tabell: viewGroups, slutspel: viewBracket, spelare: viewPlayers, admin: viewAdmin }[tab] || viewSchedule)();
+  else h += ({ schema: viewSchedule, tabell: viewGroups, slutspel: viewBracket, admin: viewAdmin }[tab] || viewSchedule)();
   v.innerHTML = h;
 }
 document.addEventListener("focusout", () => setTimeout(() => { if (pendingRender) render(); }, 60));
@@ -739,32 +776,35 @@ function drawGroupsHTML() {
 }
 
 /* ---------- Slutspelsträd ---------- */
+const shortName = p => { const n = name(p).trim().split(/\s+/); return n.length > 1 ? `${n[0]} ${n[n.length - 1][0]}.` : n[0] || ""; };
 function bracketHTML(o) {
-  const R = T.ko.rounds, B = T.ko.size, n1 = B / 2;
+  const M = o.M || T.matches, K = o.K || T.ko, ph = o.ph || {};
+  const R = K.rounds, B = K.size, n1 = B / 2;
   const { bw, rh, gap, cg, top, fs } = o;
-  const bh = rh * 2 + 1, u = bh + gap;
+  const bh = rh * 2 + 1, u = bh + gap, champ = T.champion || o.alwaysChamp || o.compact;
   const X = r => (r - 1) * (bw + cg), Y = (r, i) => top + u * (i + 0.5) * 2 ** (r - 1) - bh / 2;
-  const W = R * bw + (R - 1) * cg + (T.champion || o.alwaysChamp ? cg + o.cw : 0), H = top + u * n1;
+  const W = R * bw + (R - 1) * cg + (champ && !o.compact ? cg + o.cw : 0), H = top + u * n1;
+  const dimAll = o.screen && T.phase === "knockout";
   let lines = "", boxes = "", titles = "";
   for (let r = 1; r <= R; r++) {
-    const actR = o.screen && T.phase !== "done" && Object.values(T.matches).some(m => m.stage === "ko" && m.round === r && m.p1 && m.p2 && !isDone(m) && !m.bye);
-    titles += `<div class="rt ${o.screen && T.phase !== "done" && !actR ? "dim" : ""}" style="left:${X(r)}px;top:0;width:${bw}px;font-size:${fs * .9}px">${roundName(r, R)}</div>`;
+    const actR = Object.values(M).some(m => m.stage === "ko" && m.round === r && m.p1 && m.p2 && !isDone(m) && !m.bye);
+    titles += `<div class="rt ${dimAll && !actR ? "dim" : ""}" style="left:${X(r)}px;top:0;width:${bw}px;font-size:${fs * .9}px">${roundName(r, R)}</div>`;
     for (let i = 0; i < B / 2 ** r; i++) {
-      const m = T.matches[`k${r}-${i}`]; if (!m) continue;
+      const m = M[`k${r}-${i}`]; if (!m) continue;
       const x = X(r), y = Y(r, i);
-      const live = isLive(m), open = m.p1 && m.p2 && !isDone(m) && !m.bye;
+      const live = !o.ph && isLive(m), open = m.p1 && m.p2 && !isDone(m) && !m.bye;
       const ctl = o.admin && open;
       const row = (p, s, sd) => {
+        const key = sd === 1 ? "p1" : "p2", sl = ph[m.id + "." + key];
         const cls = m.bye ? "" : isDone(m) ? (m.winner === p ? "w" : "l") : "";
         const sc = ctl ? `<span class="stp" onclick="event.stopPropagation()"><button onclick="adjustLeg('${m.id}',${sd},-1)" aria-label="Minus">−</button><b>${s || 0}</b><button onclick="adjustLeg('${m.id}',${sd},1)" aria-label="Plus">+</button></span>`
           : (isDone(m) && !m.bye) ? `<span class="s">${s}</span>` : live ? `<span class="s lv">${s || 0}</span>` : "";
-        return `<div class="r ${cls} ${p ? "" : "tbd"}" style="height:${rh}px;font-size:${fs}px"><span>${p ? esc(name(p)) : m.bye ? "Walk-over" : "–"}</span>${sc}</div>`;
+        const txt = p ? esc(o.compact ? shortName(p) : name(p)) : sl ? slotLabel(sl, o.compact) : m.bye ? "Walk-over" : "–";
+        return `<div class="r ${cls} ${p ? "" : "tbd"}" style="height:${rh}px;font-size:${fs}px"><span>${txt}</span>${sc}</div>`;
       };
-      let st = "";
-      if (o.screen && T.phase !== "done") st = open ? "act" : "dim";
-      const ready = o.admin && open && !live;
-      if (live) boxes += `<span class="ltag lvtag" style="left:${x + 8}px;top:${y - fs * .55 - 4}px;font-size:${Math.max(10, fs * .55)}px">Live</span>`;
-      boxes += `<div class="bx ${r === R ? "final" : ""} ${m.bye ? "wo" : ""} ${ready ? "ready" : ""} ${live ? "live" : ""} ${st}" style="left:${x}px;top:${y}px;width:${bw}px" onclick="openMatch('${m.id}')">${row(m.p1, m.l1, 1)}${row(m.p2, m.l2, 2)}</div>`;
+      const st = dimAll ? (open ? "act" : "dim") : "";
+      if (live) boxes += `<span class="ltag lvtag" style="left:${x + 6}px;top:${y - Math.max(10, fs * .55) - 5}px;font-size:${Math.max(10, fs * .55)}px">Live</span>`;
+      boxes += `<div class="bx ${r === R ? "final" : ""} ${m.bye ? "wo" : ""} ${live ? "live" : ""} ${st}" style="left:${x}px;top:${y}px;width:${bw}px" onclick="openMatch('${m.id}')">${row(m.p1, m.l1, 1)}${row(m.p2, m.l2, 2)}</div>`;
       if (r < R) {
         const x1 = x + bw, y1 = y + bh / 2, x2 = X(r + 1), y2 = Y(r + 1, Math.floor(i / 2)) + bh / 2, xm = x1 + cg / 2;
         const on = isDone(m) && !m.bye;
@@ -772,23 +812,36 @@ function bracketHTML(o) {
       }
     }
   }
-  if (T.champion || o.alwaysChamp) {
-    const y = Y(R, 0) + bh / 2, x = X(R) + bw;
-    lines += `<path d="M${x} ${y}H${x + cg}" stroke="${T.champion ? "var(--red)" : o.line}" stroke-width="2" fill="none"/>`;
-    boxes += `<div class="champbox" style="left:${x + cg}px;top:${y - 30}px;width:${o.cw}px;height:60px">${ic("trophy")}<div><small>Vinnare</small><b>${T.champion ? esc(name(T.champion)) : "?"}</b></div></div>`;
+  if (champ) {
+    const c = T.champion ? esc(o.compact ? shortName(T.champion) : name(T.champion)) : "?";
+    if (o.compact) {
+      const x = X(R), y = Y(R, 0) + bh, ch = 50;
+      lines += `<path d="M${x + bw / 2} ${y}V${y + 18}" stroke="${T.champion ? "var(--red)" : o.line}" stroke-width="2" fill="none"/>`;
+      boxes += `<div class="champbox sm ${bw < 95 ? "xs" : ""}" style="left:${x}px;top:${y + 18}px;width:${bw}px;height:${ch}px">${ic("trophy")}<div><small>Vinnare</small><b>${c}</b></div></div>`;
+    } else {
+      const y = Y(R, 0) + bh / 2, x = X(R) + bw;
+      lines += `<path d="M${x} ${y}H${x + cg}" stroke="${T.champion ? "var(--red)" : o.line}" stroke-width="2" fill="none"/>`;
+      boxes += `<div class="champbox" style="left:${x + cg}px;top:${y - 30}px;width:${o.cw}px;height:60px">${ic("trophy")}<div><small>Vinnare</small><b>${c}</b></div></div>`;
+    }
   }
   return `<div class="bk" style="width:${W}px;height:${H}px"><svg class="lines" width="${W}" height="${H}">${lines}</svg>${titles}${boxes}</div>`;
 }
 function viewBracket() {
   const s = S();
-  if (!T.ko) {
-    const pre = T.groups?.length ? `<div class="card"><h3>Just nu kvalificerade</h3><p class="small muted" style="margin-top:-4px">De ${s.advance} bästa i varje grupp går vidare. Trädet lottas när gruppspelet är klart.</p>
-      <div class="grid g2" style="gap:8px">${T.groups.map((g, gi) => `<div><b>Grupp ${groupLetter(gi)}:</b> ${standings(gi).slice(0, s.advance).map(r => esc(name(r.id))).join(", ")}</div>`).join("")}</div></div>` : "";
-    return `<h2 class="sec">Slutspel</h2><div class="card empty"><b>Slutspelet har inte börjat</b>Trädet visas här när gruppspelet är klart.</div>${pre}`;
-  }
-  return `<h2 class="sec">Slutspel<small>${fmtTxt(s.ko)} · Final: bäst av ${s.final.bestOf} ${unit(s.final)}</small></h2>
-    <div class="card" style="padding:16px 8px 8px 16px"><div class="bwrap">${bracketHTML({ bw: 190, rh: 32, gap: 20, cg: 40, top: 30, fs: 14, cw: 180, line: "#CFC9BD", admin: isAdmin })}</div></div>
-    ${isAdmin ? koToFill() : ""}`;
+  const pre = !T.ko ? koPreview() : null;
+  if (!T.ko && !pre) return `<h2 class="sec">Slutspel</h2><div class="card empty"><b>Slutspelet har inte börjat</b>Trädet visas här så fort grupperna är lottade.</div>`;
+  const src = pre || {}, R = (pre ? pre.K : T.ko).rounds;
+  const narrow = window.innerWidth < 760, compact = narrow && (!isAdmin || !T.ko);
+  let opts;
+  if (compact) {
+    const avail = Math.min(window.innerWidth, 760) - 32 - 20, cg = 12, bw = Math.floor((avail - (R - 1) * cg) / R);
+    const fs = bw < 90 ? 11 : 12.5;
+    opts = { bw, rh: fs < 12 ? 22 : 25, gap: 14, cg, top: 24, fs, cw: bw, line: "#CFC9BD", compact: true };
+  } else opts = { bw: 190, rh: 32, gap: 20, cg: 40, top: 30, fs: 14, cw: 180, line: "#CFC9BD", admin: isAdmin };
+  const note = pre ? `<p class="small muted" style="margin:-4px 0 12px">Trädet fylls i så fort en grupp är färdigspelad. De ${s.advance} bästa i varje grupp går vidare.</p>` : "";
+  return `<h2 class="sec">Slutspel<small>${fmtTxt(s.ko)} · Final: bäst av ${s.final.bestOf} ${unit(s.final)}</small></h2>${note}
+    <div class="card" style="padding:${compact ? "14px 10px 10px" : "16px 8px 8px 16px"}"><div class="bwrap ${compact ? "fit" : ""}">${bracketHTML({ ...opts, ...src })}</div></div>
+    ${isAdmin && T.ko ? koToFill() : ""}`;
 }
 
 function koToFill() {
@@ -796,31 +849,6 @@ function koToFill() {
   if (!open.length) return T.champion ? "" : `<p class="small muted">Inga matcher att fylla i just nu – väntar på tidigare omgångar.</p>`;
   return `<h2 class="sec">Fyll i resultat<small>Tryck på en match</small></h2><div class="card flush">${open.map(m => matchRow(m, true)).join("")}</div>`;
 }
-function viewPlayers() {
-  const ps = Object.entries(T.players || {}).sort((a, b) => a[1].name.localeCompare(b[1].name, "sv"));
-  if (!ps.length) return `<div class="card empty"><b>Inga spelare än</b></div>`;
-  const me = myPlayer();
-  let h = `<h2 class="sec">Spelare<small>${ps.length} anmälda</small></h2>
-    <div class="card"><label class="l" style="margin-top:0">Följ en spelare</label>
-    <select onchange="localStorage.setItem('dart-me',this.value);render(true)"><option value="">Välj spelare…</option>
-    ${ps.map(([id, p]) => `<option value="${id}" ${id === me ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select>
-    <p class="small muted" style="margin:8px 0 0">Spelarens matcher markeras med rött i hela appen.</p></div>`;
-  if (me && T.players[me]) {
-    const mine = allMatches().filter(m => (m.p1 === me || m.p2 === me) && !m.bye)
-      .sort((a, b) => (a.stage === b.stage ? 0 : a.stage === "group" ? -1 : 1) || a.round - b.round);
-    const w = mine.filter(m => isDone(m) && m.winner === me).length, l = mine.filter(m => isDone(m) && m.winner !== me).length;
-    const gi = (T.groups || []).findIndex(g => g.players.includes(me));
-    let pos = "";
-    if (gi >= 0) { const st = standings(gi); pos = `${st.findIndex(r => r.id === me) + 1}:a i grupp ${groupLetter(gi)}`; }
-    h += `<div class="card flush"><div style="padding:16px"><div class="kicker">${pos || "Spelare"}</div>
-      <div style="font:800 32px/1.1 var(--display);text-transform:uppercase">${esc(name(me))}</div>
-      <div class="small muted">${w} vinster · ${l} förluster${T.champion === me ? " · Turneringsvinnare" : ""}</div></div>
-      ${mine.length ? mine.map(m => matchRow(m, true)).join("") : `<div class="m muted">Inga matcher ännu.</div>`}</div>`;
-  }
-  h += `<div class="card"><div class="chips">${ps.map(([id, p]) => `<span class="chip" style="padding-right:10px;cursor:pointer" onclick="localStorage.setItem('dart-me','${id}');render(true);scrollTo(0,0)">${esc(p.name)}</span>`).join("")}</div></div>`;
-  return h;
-}
-
 /* ---------------- Storskärm ---------------- */
 function viewScreen() {
   const ph = T?.phase || "setup";
@@ -828,12 +856,21 @@ function viewScreen() {
   if (!T) { lbl = "Välkommen"; body = screenSched(); }
   else if (ph === "draw") { lbl = "Lottning"; body = screenDraw(); }
   else if (ph === "groups") { lbl = "Gruppspel"; body = screenGroups(); }
-  else if (ph === "knockout" || ph === "done") { lbl = ph === "done" ? "Vinnare" : "Slutspel"; body = `<div id="fitbox" style="position:absolute;inset:0"><div id="fitin" style="transform-origin:0 0;position:absolute">${bracketHTML({ bw: 260, rh: 44, gap: 26, cg: 56, top: 40, fs: 22, cw: 260, line: "#3A424C", alwaysChamp: true, screen: true })}</div></div>`; }
+  else if (ph === "done" && T.champion) { lbl = "Vinnare"; body = screenChamp(); }
+  else if (ph === "knockout" || ph === "done") { lbl = "Slutspel"; body = `<div id="fitbox" style="position:absolute;inset:0"><div id="fitin" style="transform-origin:0 0;position:absolute">${bracketHTML({ bw: 260, rh: 44, gap: 26, cg: 56, top: 40, fs: 22, cw: 260, line: "#3A424C", alwaysChamp: true, screen: true })}</div></div>`; }
   else { lbl = "Välkommen"; body = screenSched(); }
   return `<div class="scr"><div class="scr-top"><img class="b" src="brand/logo-badge.svg" alt=""><img class="w" src="brand/wordmark-light.svg" alt="">
     <div class="lbl"><b>${lbl}</b></div></div>
     <div class="scr-body">${body}</div></div>
     <button class="fsbtn" onclick="document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()">Helskärm</button>`;
+}
+function screenChamp() {
+  const f = T.matches[`k${T.ko.rounds}-0`], opp = f ? (f.winner === f.p1 ? f.p2 : f.p1) : null;
+  const sc = f ? (f.winner === f.p1 ? `${f.l1}–${f.l2}` : `${f.l2}–${f.l1}`) : "";
+  return `<div class="scr-champ"><img src="brand/logo-badge.svg" alt="">
+    <div class="tx"><div class="k">${ic("trophy")}Turneringsvinnare</div>
+    <div class="n">${esc(name(T.champion))}</div>
+    ${opp ? `<div class="f">Vann finalen med <b>${sc}</b> mot ${esc(name(opp))}</div>` : ""}</div></div>`;
 }
 function screenSched() {
   const rows = T ? scheduleStates() : [];
@@ -1123,12 +1160,11 @@ function openMatch(id, refresh) {
     if (m.stage === "ko") {
       const sp = (p, sd, s) => `<div><div class="nm2">${esc(name(p))}</div><div class="ctl"><button onclick="adjustLeg('${id}',${sd},-1)">−</button><b>${s || 0}</b><button onclick="adjustLeg('${id}',${sd},1)">+</button></div></div>`;
       h += `<p class="small muted center" style="margin:14px 0 0">Fyll i efter varje ${u.replace(/s$/, "")} – först till ${w} vinner. Publiken ser ställningen live.</p>
-        <div class="mstep">${sp(m.p1, 1, m.l1)}${sp(m.p2, 2, m.l2)}</div>
-        <p class="small muted center" style="margin:16px 0 0">…eller tryck direkt på slutresultatet:</p>`;
-    } else h += `<p class="small muted center" style="margin:14px 0 0">Tryck på slutresultatet (${u}). Först till ${w} vinner.</p>`;
-    h += `
+        <div class="mstep">${sp(m.p1, 1, m.l1)}${sp(m.p2, 2, m.l2)}</div>`;
+    } else h += `<p class="small muted center" style="margin:14px 0 0">Tryck på slutresultatet (${u}). Först till ${w} vinner.</p>
       <div class="res"><div class="col"><div class="h">${esc(name(m.p1))} vann</div>${Array.from({ length: w }, (_, l) => btn(w, l)).join("")}</div>
-      <div class="col"><div class="h">${esc(name(m.p2))} vann</div>${Array.from({ length: w }, (_, l) => btn(l, w)).join("")}</div></div>
+      <div class="col"><div class="h">${esc(name(m.p2))} vann</div>${Array.from({ length: w }, (_, l) => btn(l, w)).join("")}</div></div>`;
+    h += `
       ${d ? `<div class="btns"><button class="btn danger block" onclick="if(confirm('Nollställ matchen?')){closeModal();resetMatch('${id}')}">Nollställ resultat</button></div>` : ""}`;
   } else if (!d && !lv) h += `<p class="center muted small">Matchen är inte spelad än.</p>`;
   modal(h, refresh); modalMatch = id;
