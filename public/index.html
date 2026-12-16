@@ -175,7 +175,8 @@ details.ms[open] summary::after{content:"Dölj"}
 .bwrap.fit{overflow:visible;padding:4px 0 6px}
 .bwrap.fit .bx .r{padding:0 6px;gap:4px}
 .bwrap.fit .rt{letter-spacing:.08em}
-.bk .vrt{font-size:11px;letter-spacing:.18em;text-align:center}
+.bk .vrt{font-size:10.5px;letter-spacing:.14em;text-align:center}
+.bx .fhd{font:700 10.5px/20px var(--display);letter-spacing:.18em;text-transform:uppercase;text-align:center;background:var(--ink);color:var(--cream)}
 .bk .champbox.sm{padding:6px 8px;gap:6px;border-left-width:3px}
 .bk .champbox.sm svg.i{width:18px;height:18px}
 .bk .champbox.sm b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -887,23 +888,23 @@ function bracketHTML(o) {
   }
   return `<div class="bk" style="width:${W}px;height:${H}px"><svg class="lines" width="${W}" height="${H}">${lines}</svg>${titles}${boxes}</div>`;
 }
-// Vertikalt träd för mobil: övre halvan går nedåt mot finalen i mitten, undre halvan uppåt
+// Vertikalt träd för mobil: vinnaren överst, övre halvan går nedåt mot finalen i mitten, undre halvan uppåt.
 function vBracketHTML(o) {
   const M = o.M || T.matches, K = o.K || T.ko, ph = o.ph || {};
   const R = K.rounds, B = K.size, Wd = o.width, line = o.line;
-  const rh = 26, bh = rh * 2 + 1, lab = 18, vg = 22, rowH = lab + bh + vg, fs = 13;
-  const half = r => B / 2 ** r / 2;                 // matcher per halva i omgång r
-  const n1 = Math.max(1, B / 4), cell = Wd / n1;      // bredd per förstarundematch i en halva
-  const geom = {};                                    // id -> {x,y,w}
-  const rowsTop = R - 1;
-  let boxes = "", lines = "", labels = "";
-  const boxW = r => Math.min(cell * 2 ** (r - 1) - 10, 230), CW = Math.min(Wd * .38, 170);
+  const rh = 26, bh = rh * 2 + 1, lab = 18, vg = 24, rowH = lab + bh + vg, fs = 13, fh = 20; // fh = rubrik i finalrutan
+  const champH = 52, top0 = champH + 22;
+  const half = r => B / 2 ** r / 2;
+  const n1 = Math.max(1, B / 4), cell = Wd / n1;
+  const geom = {}, rowsTop = R - 1;
+  const boxW = r => Math.min(cell * 2 ** (r - 1) - 10, 230);
+  const yRow = k => top0 + lab + k * rowH;           // k = radnummer uppifrån
   const place = (r, i) => {
-    if (r === R) { const w = Math.min(Wd * .56, 230); return { x: Math.max(0, (Wd - w - CW - 10) / 2), y: lab + rowsTop * rowH, w }; }
-    const top = i < half(r), li = top ? i : i - half(r), w = boxW(r);
-    const cx = (li + .5) * cell * 2 ** (r - 1), x = cx - w / 2;
-    const y = lab + (top ? (r - 1) : (2 * rowsTop - (r - 1))) * rowH;
-    return { x, y, w, top };
+    if (r === R) { const w = Math.min(Wd * .64, 240); return { x: (Wd - w) / 2, y: yRow(rowsTop) - lab, w, h: bh + fh }; }
+    const tp = i < half(r), li = tp ? i : i - half(r), w = boxW(r);
+    const cx = (li + .5) * cell * 2 ** (r - 1);
+    const k = tp ? r - 1 : 2 * rowsTop - (r - 1);
+    return { x: cx - w / 2, y: yRow(k) + (tp ? 0 : fh - 2 * lab), w, h: bh, top: tp };
   };
   const row = (m, p, sc, sd, live, sm) => {
     const key = sd === 1 ? "p1" : "p2", sl = ph[m.id + "." + key];
@@ -912,35 +913,38 @@ function vBracketHTML(o) {
     const txt = p ? esc(sm ? shortName(p) : name(p)) : sl ? slotLabel(sl, sm) : m.bye ? (sm ? "W.O." : "Walk-over") : "–";
     return `<div class="r ${cls} ${p ? "" : "tbd"}" style="height:${rh}px;font-size:${sm ? fs - 1.5 : fs}px"><span>${txt}</span>${score}</div>`;
   };
+  let boxes = "", lines = "", labels = "";
   const labelled = new Set();
   for (let r = 1; r <= R; r++) for (let i = 0; i < B / 2 ** r; i++) {
     const m = M[`k${r}-${i}`]; if (!m) continue;
     const g = place(r, i); geom[m.id] = g;
-    const live = !o.ph && isLive(m);
-    const lk = r + (r === R ? "f" : g.top ? "t" : "b");
-    if (!labelled.has(lk)) { labelled.add(lk); labels += `<div class="rt vrt" style="left:0;top:${g.y - lab}px;width:${Wd}px">${roundName(r, R)}</div>`; }
+    const live = !o.ph && isLive(m), sm = g.w < 125;
+    if (r < R) {
+      const lk = r + (g.top ? "t" : "b");
+      if (!labelled.has(lk)) { labelled.add(lk); labels += `<div class="rt vrt" style="left:0;top:${g.top ? g.y - lab : g.y + g.h + 3}px;width:${Wd}px">${roundName(r, R)}</div>`; }
+    }
     if (live) boxes += `<span class="ltag lvtag" style="left:${g.x + g.w - 44}px;top:${g.y - 13}px;font-size:10px">Live</span>`;
-    boxes += `<div class="bx ${r === R ? "final" : ""} ${m.bye ? "wo" : ""} ${live ? "live" : ""}" style="left:${g.x}px;top:${g.y}px;width:${g.w}px" onclick="openMatch('${m.id}')">${row(m, m.p1, m.l1, 1, live, g.w < 125)}${row(m, m.p2, m.l2, 2, live, g.w < 125)}</div>`;
+    const head = r === R ? `<div class="fhd" style="height:${fh}px">Final</div>` : "";
+    boxes += `<div class="bx ${r === R ? "final" : ""} ${m.bye ? "wo" : ""} ${live ? "live" : ""}" style="left:${g.x}px;top:${g.y}px;width:${g.w}px" onclick="openMatch('${m.id}')">${head}${row(m, m.p1, m.l1, 1, live, sm)}${row(m, m.p2, m.l2, 2, live, sm)}</div>`;
   }
-  // linjer
+  // linjer: samlas i en tvärslå nära den tidigare omgången och går in i nästa ruta vid ±w/4 (plats för rubriken i mitten)
   for (let r = 1; r < R; r++) for (let i = 0; i < B / 2 ** r; i++) {
     const m = M[`k${r}-${i}`], n = M[`k${r + 1}-${Math.floor(i / 2)}`]; if (!m || !n) continue;
     const a = geom[m.id], b = geom[n.id], on = isDone(m) && !m.bye;
-    const ax = a.x + a.w / 2, bx = b.x + b.w / 2;
+    const ax = a.x + a.w / 2, bc = b.x + b.w / 2;
     let d;
-    if (r + 1 === R) { const tx = bx + (i % 2 ? b.w / 4 : -b.w / 4); d = a.top ? `M${ax} ${a.y + bh}V${b.y}` : `M${ax} ${a.y}V${b.y + bh}`; if (ax !== tx) d = a.top ? `M${ax} ${a.y + bh}V${(a.y + bh + b.y) / 2}H${tx}V${b.y}` : `M${ax} ${a.y}V${(a.y + b.y + bh) / 2}H${tx}V${b.y + bh}`; }
-    else if (a.top) { const ym = (a.y + bh + b.y) / 2; d = `M${ax} ${a.y + bh}V${ym}H${bx}V${b.y}`; }
-    else { const ym = (b.y + bh + a.y) / 2; d = `M${ax} ${a.y}V${ym}H${bx}V${b.y + bh}`; }
+    if (r + 1 === R) d = a.top ? `M${ax} ${a.y + a.h}V${b.y}` : `M${ax} ${a.y}V${b.y + b.h}`;
+    else {
+      const tx = bc + (i % 2 ? b.w / 4 : -b.w / 4);
+      d = a.top ? `M${ax} ${a.y + a.h}V${a.y + a.h + 9}H${tx}V${b.y}` : `M${ax} ${a.y}V${b.y + b.h + lab + 6}H${tx}V${b.y + b.h}`;
+    }
     lines += `<path d="${d}" stroke="${on ? "var(--red)" : line}" stroke-width="${on ? 2 : 1.5}" fill="none"/>`;
   }
-  // vinnare bredvid finalen
-  const f = geom[`k${R}-0`];
-  if (f) {
-    const cx = f.x + f.w + 10, cw = CW;
-    lines += `<path d="M${f.x + f.w} ${f.y + bh / 2}H${cx}" stroke="${T.champion ? "var(--red)" : line}" stroke-width="2" fill="none"/>`;
-    boxes += `<div class="champbox sm" style="left:${cx}px;top:${f.y + bh / 2 - 26}px;width:${cw}px;height:52px">${ic("trophy")}<div><small>Vinnare</small><b>${T.champion ? esc(name(T.champion)) : "?"}</b></div></div>`;
-  }
-  const Ht = lab + (2 * rowsTop) * rowH + bh + 4;
+  // vinnare överst
+  const cw = Math.min(Wd * .64, 240);
+  boxes += `<div class="champbox sm" style="left:${(Wd - cw) / 2}px;top:0;width:${cw}px;height:${champH}px">${ic("trophy")}<div><small>Vinnare</small><b>${T.champion ? esc(name(T.champion)) : "?"}</b></div></div>`;
+  const last = Object.values(geom).reduce((mx, g) => Math.max(mx, g.y + g.h), 0);
+  const Ht = last + lab + 4;
   return `<div class="bk vbk" style="width:${Wd}px;height:${Ht}px"><svg class="lines" width="${Wd}" height="${Ht}">${lines}</svg>${labels}${boxes}</div>`;
 }
 function viewBracket() {
