@@ -302,6 +302,12 @@ body.screen .bk .rt.dim{opacity:.4}
 body.screen .bk .rt{color:#8D949D}
 body.screen .bk .champbox{background:var(--red);border-left-color:var(--gold)}
 body.screen .bk .champbox small{color:#FBD9DA}
+.tours{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.tours .tr{display:flex;align-items:center;gap:10px;padding:10px 12px}
+.tours .tr+.tr{border-top:1px solid var(--line2)}
+.tours .tr.cur{background:#FBF4F4}
+.tours .badge{font:700 11px var(--display);letter-spacing:.1em;text-transform:uppercase;color:#fff;background:var(--red);border-radius:5px;padding:5px 8px;white-space:nowrap}
+.btn.sm{padding:6px 12px;min-height:0;font-size:13px}
 .scr-champ{display:grid;grid-template-columns:auto 1fr;gap:5vw;align-items:center;height:100%;padding:0 2vw}
 .scr-champ img{height:58vh;animation:pop .9s cubic-bezier(.2,1.4,.4,1) both}
 .scr-champ .k{display:flex;align-items:center;gap:1.4vh;font:700 3.6vh var(--display);letter-spacing:.22em;text-transform:uppercase;color:var(--gold);animation:fadeup .6s .3s both}
@@ -373,50 +379,79 @@ const I = {
 const ic = (n, c = "") => `<svg class="i ${c}" viewBox="0 0 24 24">${I[n]}</svg>`;
 
 /* ---------------- Datalager ---------------- */
+// Flera turneringar: varje turnering är ett dokument i "turnering". "turnering/config" pekar ut den som visas.
+const DKEY = id => "dart-demo:" + id;
+if (DEMO && localStorage.getItem("dart-demo")) { localStorage.setItem(DKEY("aktiv"), localStorage.getItem("dart-demo")); localStorage.removeItem("dart-demo"); }
 const store = {
-  listeners: [], unsub: null,
+  id: null, cb: null, err: null, unsub: null, unsubCfg: null, listeners: [],
   subscribe(cb, err) {
-    if (this.unsub) { this.unsub(); this.unsub = null; }
+    this.cb = cb; this.err = err;
+    if (this.unsubCfg) { this.unsubCfg(); this.unsubCfg = null; }
+    this.id = null;
     if (DEMO) {
-      const emit = () => cb(JSON.parse(localStorage.getItem("dart-demo") || "null"));
-      const onStorage = e => { if (e.key === "dart-demo") emit(); };
+      const onCfg = () => this.open(JSON.parse(localStorage.getItem("dart-demo-config") || "{}").visible || "aktiv");
+      const onStorage = e => { if (e.key === "dart-demo-config") onCfg(); else if (e.key === DKEY(this.id)) this.emit(); };
       window.addEventListener("storage", onStorage);
-      this.listeners = [emit];
-      this.unsub = () => { window.removeEventListener("storage", onStorage); this.listeners = []; };
-      emit();
+      this.cfgListeners = [onCfg];
+      this.unsubCfg = () => window.removeEventListener("storage", onStorage);
+      onCfg();
     } else {
-      this.unsub = db.collection("turnering").doc("aktiv").onSnapshot(s => cb(s.exists ? s.data() : null), err);
+      this.unsubCfg = db.collection("turnering").doc("config").onSnapshot(sn => this.open((sn.exists && sn.data().visible) || "aktiv"), err);
     }
   },
-  async set(obj) {
-    obj = clean(obj);
-    if (DEMO) { localStorage.setItem("dart-demo", JSON.stringify(obj)); this.listeners.forEach(f => f()); return; }
-    await db.collection("turnering").doc("aktiv").set(obj);
+  open(id) {
+    if (id === this.id) return;
+    this.id = id;
+    if (this.unsub) { this.unsub(); this.unsub = null; }
+    if (DEMO) { this.emit(); return; }
+    this.unsub = db.collection("turnering").doc(id).onSnapshot(sn => this.cb(sn.exists ? sn.data() : null), this.err);
   },
-  async update(patch) {
+  emit() { this.cb(JSON.parse(localStorage.getItem(DKEY(this.id)) || "null")); },
+  async set(obj, id = this.id) {
+    obj = clean(obj);
+    if (DEMO) { localStorage.setItem(DKEY(id), JSON.stringify(obj)); if (id === this.id) this.emit(); return; }
+    await db.collection("turnering").doc(id).set(obj);
+  },
+  async update(patch, id = this.id) {
     if (DEMO) {
-      const o = JSON.parse(localStorage.getItem("dart-demo") || "{}");
+      const o = JSON.parse(localStorage.getItem(DKEY(id)) || "{}");
       for (const [path, val] of Object.entries(patch)) {
         const keys = path.split("."); let t = o;
         for (let i = 0; i < keys.length - 1; i++) { t[keys[i]] = t[keys[i]] || {}; t = t[keys[i]]; }
         const last = keys[keys.length - 1];
         if (val === DELETE) delete t[last]; else t[last] = clean(val);
       }
-      localStorage.setItem("dart-demo", JSON.stringify(o)); this.listeners.forEach(f => f()); return;
+      localStorage.setItem(DKEY(id), JSON.stringify(o)); if (id === this.id) this.emit(); return;
     }
     const p = {};
     for (const [k, v] of Object.entries(patch)) p[k] = v === DELETE ? v : clean(v);
-    await db.collection("turnering").doc("aktiv").update(p);
+    await db.collection("turnering").doc(id).update(p);
   },
-  async remove() {
-    if (DEMO) { localStorage.removeItem("dart-demo"); this.listeners.forEach(f => f()); return; }
-    await db.collection("turnering").doc("aktiv").delete();
+  async remove(id = this.id) {
+    if (DEMO) { localStorage.removeItem(DKEY(id)); if (id === this.id) this.emit(); return; }
+    await db.collection("turnering").doc(id).delete();
+  },
+  async setVisible(id) {
+    if (DEMO) { localStorage.setItem("dart-demo-config", JSON.stringify({ visible: id })); this.cfgListeners.forEach(f => f()); return; }
+    await db.collection("turnering").doc("config").set({ visible: id });
+  },
+  async list() {
+    let out = [];
+    if (DEMO) {
+      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith("dart-demo:")) out.push({ id: k.slice(10), ...JSON.parse(localStorage.getItem(k)) }); }
+    } else {
+      const qs = await db.collection("turnering").get();
+      qs.forEach(d => { if (d.id !== "config") out.push({ id: d.id, ...d.data() }); });
+    }
+    return out.map(t => ({ id: t.id, name: t.name, phase: t.phase, closed: !!t.closed, createdAt: t.createdAt || 0, closedAt: t.closedAt || 0, champion: t.champion ? t.players?.[t.champion]?.name : null, date: t.event?.date || "" }))
+      .sort((a, b) => b.createdAt - a.createdAt);
   }
 };
 function clean(v) { return v === undefined ? null : JSON.parse(JSON.stringify(v)); }
 
 /* ---------------- Tillstånd ---------------- */
 let T = null, user = null, isAdmin = false, readDenied = false, loaded = false;
+const canEdit = () => isAdmin && !T?.closed;
 const ROUTES = ["schema", "tabell", "slutspel", "admin", "storskarm"];
 let tab = routeFromHash();
 let pendingRender = false, autoTimer = null, lastRevealed = null;
@@ -595,7 +630,8 @@ async function resetMatch(id) {
 }
 
 const hasLegs = m => (m.l1 || 0) + (m.l2 || 0) > 0;
-const isLive = m => !isDone(m) && !m.bye && m.p1 && m.p2 && (m.stage === "ko" ? T.phase === "knockout" : hasLegs(m));
+const roundOver = r => r < 1 || allMatches().every(x => x.stage !== "ko" || x.round !== r || isDone(x));
+const isLive = m => !isDone(m) && !m.bye && m.p1 && m.p2 && (m.stage === "ko" ? T.phase === "knockout" && (hasLegs(m) || roundOver(m.round - 1)) : hasLegs(m));
 async function adjustLeg(id, side, d) {
   const m = T.matches[id]; if (!m || !m.p1 || !m.p2 || m.bye) return;
   const w = toWin(m), k = side === 1 ? "l1" : "l2";
@@ -745,7 +781,7 @@ function matchRow(m, label) {
   return `<div class="m ${isMe ? "me" : ""}" onclick="openMatch('${m.id}')">${lab}
     <div class="ps"><div class="p ${c(m.p1)}"><span>${esc(name(m.p1) || "Ej klar")}</span>${d ? `<span class="s">${m.l1}</span>` : ""}</div>
     <div class="p ${c(m.p2)}"><span>${esc(name(m.p2) || (m.bye ? "Walk-over" : "Ej klar"))}</span>${d ? `<span class="s">${m.l2}</span>` : ""}</div></div>
-    ${lv ? `<div class="go"><span class="ltag">Live</span></div>` : !d && isAdmin && m.p1 && m.p2 ? `<div class="go">Fyll i ›</div>` : ""}</div>`;
+    ${lv ? `<div class="go"><span class="ltag">Live</span></div>` : !d && canEdit() && m.p1 && m.p2 ? `<div class="go">Fyll i ›</div>` : ""}</div>`;
 }
 
 function viewGroups() {
@@ -761,7 +797,7 @@ function viewGroups() {
       <table class="t"><thead><tr><th>#</th><th class="nm">Spelare</th><th>S</th><th>V</th><th>F</th><th class="hide-sm">${u === "set" ? "Set" : "Legs"}</th><th>+/−</th><th>P</th></tr></thead><tbody>
       ${rows.map((r, i) => `<tr class="${i < s.advance ? "q" : ""} ${r.id === me ? "me" : ""}"><td class="pos">${i + 1}</td><td class="nm">${esc(name(r.id))}</td><td>${r.pl}</td><td>${r.w}</td><td>${r.l}</td><td class="hide-sm">${r.lf}–${r.la}</td><td>${r.lf - r.la > 0 ? "+" : ""}${r.lf - r.la}</td><td class="pts">${r.pts}</td></tr>`).join("")}
       </tbody></table>
-      <details class="ms" ${isAdmin ? "open" : ""}><summary>Matcher</summary>
+      <details class="ms" ${canEdit() ? "open" : ""}><summary>Matcher</summary>
       ${rounds.map(r => `<div class="rh">Omgång ${r}</div>` + ms.filter(m => m.round === r).map(m => matchRow(m)).join("")).join("")}
       </details></div>`;
     }).join("") + `</div>`;
@@ -784,11 +820,9 @@ function bracketHTML(o) {
   const bh = rh * 2 + 1, u = bh + gap, champ = T.champion || o.alwaysChamp || o.compact;
   const X = r => (r - 1) * (bw + cg), Y = (r, i) => top + u * (i + 0.5) * 2 ** (r - 1) - bh / 2;
   const W = R * bw + (R - 1) * cg + (champ && !o.compact ? cg + o.cw : 0), H = top + u * n1;
-  const dimAll = o.screen && T.phase === "knockout";
   let lines = "", boxes = "", titles = "";
   for (let r = 1; r <= R; r++) {
-    const actR = Object.values(M).some(m => m.stage === "ko" && m.round === r && m.p1 && m.p2 && !isDone(m) && !m.bye);
-    titles += `<div class="rt ${dimAll && !actR ? "dim" : ""}" style="left:${X(r)}px;top:0;width:${bw}px;font-size:${fs * .9}px">${roundName(r, R)}</div>`;
+    titles += `<div class="rt" style="left:${X(r)}px;top:0;width:${bw}px;font-size:${fs * .9}px">${roundName(r, R)}</div>`;
     for (let i = 0; i < B / 2 ** r; i++) {
       const m = M[`k${r}-${i}`]; if (!m) continue;
       const x = X(r), y = Y(r, i);
@@ -802,7 +836,7 @@ function bracketHTML(o) {
         const txt = p ? esc(o.compact ? shortName(p) : name(p)) : sl ? slotLabel(sl, o.compact) : m.bye ? "Walk-over" : "–";
         return `<div class="r ${cls} ${p ? "" : "tbd"}" style="height:${rh}px;font-size:${fs}px"><span>${txt}</span>${sc}</div>`;
       };
-      const st = dimAll ? (open ? "act" : "dim") : "";
+      const st = o.screen && live ? "act" : "";
       if (live) boxes += `<span class="ltag lvtag" style="left:${x + 6}px;top:${y - Math.max(10, fs * .55) - 5}px;font-size:${Math.max(10, fs * .55)}px">Live</span>`;
       boxes += `<div class="bx ${r === R ? "final" : ""} ${m.bye ? "wo" : ""} ${live ? "live" : ""} ${st}" style="left:${x}px;top:${y}px;width:${bw}px" onclick="openMatch('${m.id}')">${row(m.p1, m.l1, 1)}${row(m.p2, m.l2, 2)}</div>`;
       if (r < R) {
@@ -831,17 +865,17 @@ function viewBracket() {
   const pre = !T.ko ? koPreview() : null;
   if (!T.ko && !pre) return `<h2 class="sec">Slutspel</h2><div class="card empty"><b>Slutspelet har inte börjat</b>Trädet visas här så fort grupperna är lottade.</div>`;
   const src = pre || {}, R = (pre ? pre.K : T.ko).rounds;
-  const narrow = window.innerWidth < 760, compact = narrow && (!isAdmin || !T.ko);
+  const narrow = window.innerWidth < 760, compact = narrow && (!canEdit() || !T.ko);
   let opts;
   if (compact) {
     const avail = Math.min(window.innerWidth, 760) - 32 - 20, cg = 12, bw = Math.floor((avail - (R - 1) * cg) / R);
     const fs = bw < 90 ? 11 : 12.5;
     opts = { bw, rh: fs < 12 ? 22 : 25, gap: 14, cg, top: 24, fs, cw: bw, line: "#CFC9BD", compact: true };
-  } else opts = { bw: 190, rh: 32, gap: 20, cg: 40, top: 30, fs: 14, cw: 180, line: "#CFC9BD", admin: isAdmin };
+  } else opts = { bw: 190, rh: 32, gap: 20, cg: 40, top: 30, fs: 14, cw: 180, line: "#CFC9BD", admin: canEdit() };
   const note = pre ? `<p class="small muted" style="margin:-4px 0 12px">Trädet fylls i så fort en grupp är färdigspelad. De ${s.advance} bästa i varje grupp går vidare.</p>` : "";
   return `<h2 class="sec">Slutspel<small>${fmtTxt(s.ko)} · Final: bäst av ${s.final.bestOf} ${unit(s.final)}</small></h2>${note}
     <div class="card" style="padding:${compact ? "14px 10px 10px" : "16px 8px 8px 16px"}"><div class="bwrap ${compact ? "fit" : ""}">${bracketHTML({ ...opts, ...src })}</div></div>
-    ${isAdmin && T.ko ? koToFill() : ""}`;
+    ${canEdit() && T.ko ? koToFill() : ""}`;
 }
 
 function koToFill() {
@@ -928,12 +962,16 @@ function fmtEditor(key, f) {
 }
 function viewAdmin() {
   if (!isAdmin) return `<div class="card empty"><b>Endast för admin</b><button class="btn" onclick="openLogin()">Logga in</button></div>`;
-  if (!T) return `<div class="card adm"><h3>Skapa turneringen</h3><label class="l">Namn</label><input id="tname" value="Örkelljunga Dart Festival 2027">
-    <div class="btns"><button class="btn red" onclick="createTournament()">Skapa</button></div></div>`;
+  if (!tourList) loadTours();
+  if (!T) return `<h2 class="sec">Kontrollpanel</h2><div class="card adm"><h3>Skapa turneringen</h3><label class="l">Namn</label><input id="tname" value="Örkelljunga Dart Festival 2027">
+    <div class="btns"><button class="btn red" onclick="createTournament()">Skapa</button></div></div>${toursCard()}`;
+  if (T.closed) return `<h2 class="sec">Kontrollpanel</h2><div class="card adm"><h3>${esc(T.name || "Turneringen")} är stängd</h3>
+    <p class="hint">Turneringen är sparad och visas för publiken som den såg ut när den avslutades${T.champion ? ` (vinnare: <b>${esc(name(T.champion))}</b>)` : ""}. Skapa en ny turnering nedan eller öppna den här igen för att ändra något.</p>
+    <div class="btns"><button class="btn ghost" onclick="reopenTournament()">Öppna igen</button></div></div>${toursCard()}`;
   const s = S(), ph = T.phase, np = Object.keys(T.players || {}).length, e = ev();
   const steps = [["setup", "Förberedelse"], ["draw", "Lottning"], ["groups", "Gruppspel"], ["knockout", "Slutspel"], ["done", "Avgjord"]];
   const pi = steps.findIndex(x => x[0] === ph);
-  let h = `<div class="row" style="margin-bottom:14px"><h2 class="sec" style="margin:0">Admin</h2><span class="grow"></span>
+  let h = `<div class="row" style="margin-bottom:14px"><h2 class="sec" style="margin:0">Kontrollpanel</h2><span class="grow"></span>
     <button class="btn ghost" onclick="window.open('#storskarm','_blank')">${ic("screen")}Öppna storskärm</button></div>
     <div class="steps" style="margin:0 0 18px">${steps.map(([k, l], i) => `<span class="${i < pi ? "ok" : i === pi ? "on" : ""}">${l}</span>`).join("")}</div>`;
 
@@ -956,16 +994,20 @@ function viewAdmin() {
     h += `<h3>Gruppspel</h3><p class="hint">${gd} av ${gm.length} matcher spelade. Fyll i resultat under fliken Tabell.</p>
       <div class="btns"><button class="btn red" onclick="startKnockout()">${ic("slutspel")}Starta slutspel</button>
       ${gd < gm.length ? `<button class="btn ghost" onclick="randomResults()">Slumpa resultat (test)</button>` : ""}
-      ${gd === 0 ? `<button class="btn ghost" onclick="backToSetup()">Gör om lottningen</button>` : ""}</div>`;
+      <button class="btn danger" onclick="backToSetup(true)">Tillbaka till lottning</button></div>`;
   } else {
     const anyKo = koMatches().some(m => isDone(m) && !m.bye);
     h += `<h3>${ph === "done" ? "Turneringen är avgjord" : "Slutspel"}</h3><p class="hint">${ph === "done" ? `Vinnare: <b>${esc(name(T.champion))}</b>` : "Fyll i resultat under fliken Slutspel."}</p>
       <div class="btns">${!anyKo ? `<button class="btn ghost" onclick="startKnockout(true)">Lotta om slutspelsträdet</button>` : ""}
       ${ph === "knockout" ? `<button class="btn ghost" onclick="randomResults()">Slumpa resultat (test)</button>` : ""}
-      <button class="btn ghost" onclick="cancelKnockout()">Tillbaka till gruppspel</button></div>`;
+      <button class="btn ghost" onclick="cancelKnockout()">Tillbaka till gruppspel</button>
+      <button class="btn danger" onclick="backToSetup(true)">Tillbaka till lottning</button></div>
+      ${ph === "done" ? `<div class="btns"><button class="btn red big" onclick="closeTournament()">${ic("lock")}Stäng turneringen</button></div>
+        <p class="hint" style="margin-top:8px">Turneringen sparas och kan visas igen senare. Därefter kan du skapa en ny.</p>` : ""}`;
   }
   h += `</div>`;
 
+  h += toursCard();
   // ---- Evenemang ----
   h += `<div class="grid g2"><div class="card adm"><h3>Evenemang</h3>
     <label class="l">Namn</label><input id="e_name" value="${esc(T.name || "")}">
@@ -1004,6 +1046,18 @@ function viewAdmin() {
     <button class="btn danger" onclick="deleteTournament()">Radera turneringen</button></div></div>`;
   return h;
 }
+function toursCard() {
+  const PH = { setup: "Förberedelse", draw: "Lottning", groups: "Gruppspel", knockout: "Slutspel", done: "Avgjord" };
+  const list = (tourList || []).map(t => t.id === store.id && T ? { ...t, name: T.name, phase: T.phase, closed: !!T.closed, date: T.event?.date || "", champion: T.champion ? name(T.champion) : null } : t);
+  const rows = !tourList ? `<p class="hint">Hämtar turneringar…</p>` : !list.length ? `<p class="hint">Inga sparade turneringar.</p>` :
+    `<div class="tours">${list.map(t => `<div class="tr ${t.id === store.id ? "cur" : ""}"><div class="grow"><b>${esc(t.name || "Namnlös")}</b>
+      <div class="small muted">${t.closed ? "Stängd" : PH[t.phase] || ""}${t.date ? " · " + esc(t.date) : ""}${t.champion ? " · Vinnare: " + esc(t.champion) : ""}</div></div>
+      ${t.id === store.id ? `<span class="badge">Visas nu</span>` : `<button class="btn ghost sm" onclick="showTour('${t.id}')">Visa</button>`}</div>`).join("")}</div>`;
+  return `<div class="card adm"><h3>Turneringar</h3><p class="hint">Den turnering som visas för publiken är också den du styr här.</p>${rows}
+    <label class="l" style="margin-top:16px">Ny turnering</label><div class="row" style="gap:8px"><input id="newtour" placeholder="Namn, t.ex. Örkelljunga Dart Festival 2028" style="flex:1">
+    <button class="btn" onclick="createTournament('#newtour')">${ic("plus")}Skapa</button></div>
+    ${T && !T.closed && T.phase !== "done" ? `<p class="hint" style="margin-top:8px">Den pågående turneringen ligger kvar sparad om du skapar en ny.</p>` : ""}</div>`;
+}
 function schedRow(it = {}) {
   return `<div class="schedrow" data-id="${esc(it.id || uid())}">
     <input type="time" class="s_time" value="${esc(it.time || "")}">
@@ -1024,9 +1078,34 @@ async function saveEvent() {
   const ok = await guard(() => store.update({ name: $("#e_name").value.trim() || "Örkelljunga Dart Festival 2027", event: { date: $("#e_date").value, place: $("#e_place").value.trim() } }));
   if (ok) { toast("Sparat"); render(true); }
 }
-async function createTournament() {
-  await guard(() => store.set({ name: $("#tname").value.trim() || "Örkelljunga Dart Festival 2027", phase: "setup", settings: DEFAULT_SETTINGS,
-    event: { date: "", place: "Örkelljunga" }, schedule: DEFAULT_SCHEDULE.map(x => ({ ...x, id: uid() })), players: {}, groups: [], matches: {}, createdAt: Date.now() }));
+async function createTournament(fromId) {
+  const nm = ($(fromId || "#tname")?.value || "").trim() || "Örkelljunga Dart Festival 2027";
+  if (fromId && !confirm(`Skapa den nya turneringen "${nm}" och visa den för publiken?`)) return;
+  const id = T || tourList?.length ? "t" + Date.now().toString(36) : store.id;
+  const ok = await guard(async () => {
+    await store.set({ name: nm, phase: "setup", settings: DEFAULT_SETTINGS, event: { date: "", place: "Örkelljunga" },
+      schedule: DEFAULT_SCHEDULE.map(x => ({ ...x, id: uid() })), players: {}, groups: [], matches: {}, createdAt: Date.now() }, id);
+    if (id !== store.id) await store.setVisible(id);
+  });
+  if (ok) { toast("Ny turnering skapad"); tourList = null; loadTours(); }
+}
+/* ---- Turneringar (kontrollpanel) ---- */
+let tourList = null, tourLoading = false;
+async function loadTours() {
+  if (tourLoading) return; tourLoading = true;
+  try { tourList = await store.list(); } catch (e) { console.error(e); tourList = []; }
+  tourLoading = false; if (tab === "admin") render(true);
+}
+async function showTour(id) {
+  if (!confirm("Visa den här turneringen för publiken? Alla som har sidan öppen byter direkt.")) return;
+  if (await guard(() => store.setVisible(id))) { toast("Turneringen visas nu"); tourList = null; loadTours(); }
+}
+async function closeTournament() {
+  if (!confirm("Stäng turneringen? Den sparas och kan visas och öppnas igen senare, men går inte att ändra medan den är stängd.")) return;
+  if (await guard(() => store.update({ closed: true, closedAt: Date.now() }))) { toast("Turneringen är stängd och sparad"); tourList = null; loadTours(); }
+}
+async function reopenTournament() {
+  if (await guard(() => store.update({ closed: false }))) { toast("Turneringen är öppnad igen"); tourList = null; loadTours(); }
 }
 async function setSetting(k, v) { await guard(() => store.update({ ["settings." + k]: v })); }
 async function setFmt(key, field, v) {
@@ -1113,8 +1192,9 @@ async function randomResults() {
     toast(`${roundName(r, T.ko.rounds)} slumpad`);
   }
 }
-async function backToSetup() {
-  if (!confirm("Ta bort grupperna och gå tillbaka till förberedelse?")) return;
+async function backToSetup(hard) {
+  if (hard) { if (prompt("Alla grupper och matcher (även slutspelet) raderas. Spelare, schema och inställningar finns kvar.\n\nSkriv LOTTNING för att gå tillbaka till lottningen") !== "LOTTNING") return; }
+  else if (!confirm("Ta bort grupperna och gå tillbaka till förberedelse?")) return;
   await guard(() => store.update({ groups: [], matches: {}, phase: "setup", ko: DELETE, champion: DELETE, draw: DELETE }));
 }
 async function startKnockout(redo) {
@@ -1133,8 +1213,13 @@ async function cancelKnockout() {
   await guard(() => store.update({ matches, ko: DELETE, phase: "groups", champion: DELETE }));
 }
 async function deleteTournament() {
-  if (prompt("Skriv RADERA för att radera hela turneringen") !== "RADERA") return;
-  await guard(() => store.remove());
+  if (prompt("Skriv RADERA för att radera hela turneringen för alltid") !== "RADERA") return;
+  const id = store.id;
+  if (await guard(() => store.remove(id))) {
+    const rest = (await store.list().catch(() => [])).filter(t => t.id !== id);
+    if (rest.length) await guard(() => store.setVisible(rest[0].id));
+    tourList = null; loadTours();
+  }
 }
 
 /* ---------------- Modaler ---------------- */
@@ -1154,7 +1239,7 @@ function openMatch(id, refresh) {
   const d = isDone(m) && !m.bye, lv = isLive(m);
   let h = `<div class="kicker">${lab}${lv ? ` <span class="ltag" style="margin-left:8px">Live</span>` : ""}</div><div class="small muted">${fmtTxt(m)}</div>
     <div class="vs"><div class="nm">${esc(name(m.p1) || "Ej klar")}</div>${d || lv ? `<div class="sc num">${m.l1 || 0}–${m.l2 || 0}</div>` : `<div class="vsx">VS</div>`}<div class="nm">${esc(name(m.p2) || (m.bye ? "Walk-over" : "Ej klar"))}</div></div>`;
-  if (isAdmin && m.p1 && m.p2 && !m.bye) {
+  if (canEdit() && m.p1 && m.p2 && !m.bye) {
     const w = toWin(m), u = unit(m);
     const btn = (a, b) => `<button class="${d && m.l1 === a && m.l2 === b ? "on" : ""}" onclick="saveResult('${id}',${a},${b}).then(ok=>ok&&(closeModal(),toast('Resultatet är sparat')))">${a}–${b}</button>`;
     if (m.stage === "ko") {
