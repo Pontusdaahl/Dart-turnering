@@ -838,11 +838,13 @@ function viewAdmin() {
     const gm = allMatches().filter(m => m.stage === "group"), gd = gm.filter(isDone).length;
     h += `<h3>Gruppspel</h3><p class="hint">${gd} av ${gm.length} matcher spelade. Fyll i resultat under fliken Tabell.</p>
       <div class="btns"><button class="btn red" onclick="startKnockout()">${ic("slutspel")}Starta slutspel</button>
+      ${gd < gm.length ? `<button class="btn ghost" onclick="randomResults()">Slumpa resultat (test)</button>` : ""}
       ${gd === 0 ? `<button class="btn ghost" onclick="backToSetup()">Gör om lottningen</button>` : ""}</div>`;
   } else {
     const anyKo = koMatches().some(m => isDone(m) && !m.bye);
     h += `<h3>${ph === "done" ? "Turneringen är avgjord" : "Slutspel"}</h3><p class="hint">${ph === "done" ? `Vinnare: <b>${esc(name(T.champion))}</b>` : "Fyll i resultat under fliken Slutspel."}</p>
       <div class="btns">${!anyKo ? `<button class="btn ghost" onclick="startKnockout(true)">Lotta om slutspelsträdet</button>` : ""}
+      ${ph === "knockout" ? `<button class="btn ghost" onclick="randomResults()">Slumpa resultat (test)</button>` : ""}
       <button class="btn ghost" onclick="cancelKnockout()">Tillbaka till gruppspel</button></div>`;
   }
   h += `</div>`;
@@ -975,6 +977,25 @@ async function finishDraw() {
   const groups = groupsFromDraw(T.draw);
   await guard(() => store.update({ groups, matches: buildGroupMatches(groups), phase: "groups", "settings.groupCount": groups.length, draw: DELETE }));
   toast("Gruppspelet är igång!");
+}
+/* ---- Testverktyg: slumpa resultat ---- */
+function randomScore(m) {
+  const w = toWin(m), l = Math.floor(Math.random() * w);
+  return Math.random() < 0.5 ? [w, l] : [l, w];
+}
+async function randomResults() {
+  if (T.phase === "groups") {
+    const left = shuffle(allMatches().filter(m => m.stage === "group" && !isDone(m)));
+    const pick = left.slice(0, Math.max(1, Math.ceil(left.length / 2)));
+    const patch = {}; let t = Date.now();
+    pick.forEach(m => { const [l1, l2] = randomScore(m); patch["matches." + m.id] = { ...m, l1, l2, status: "done", winner: l1 > l2 ? m.p1 : m.p2, doneAt: t++, live: null }; });
+    if (await guard(() => store.update(patch))) toast(`${pick.length} resultat slumpade`);
+  } else if (T.phase === "knockout") {
+    const open = koMatches().filter(m => !isDone(m) && m.p1 && m.p2);
+    const r = Math.min(...open.map(m => m.round));
+    for (const m of open.filter(m => m.round === r)) { const [l1, l2] = randomScore(m); await saveResult(m.id, l1, l2); }
+    toast(`${roundName(r, T.ko.rounds)} slumpad`);
+  }
 }
 async function backToSetup() {
   if (!confirm("Ta bort grupperna och gå tillbaka till förberedelse?")) return;
