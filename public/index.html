@@ -664,7 +664,7 @@ function matchRow(m, label) {
 function viewGroups() {
   const s = S();
   if (T.phase === "draw") return `<h2 class="sec">Lottning pågår</h2>` + drawGroupsHTML();
-  if (!T.groups?.length) return `<div class="card empty"><b>Grupperna är inte lottade än</b>Lottningen sker enligt schemat.</div>`;
+  if (!T.groups?.length) return `<h2 class="sec">Lottning pågår</h2><div class="card empty"><b>Lottning pågår</b>Grupperna visas här så fort lottningen är klar.</div>`;
   const me = myPlayer(), u = unit(s.group);
   return `<h2 class="sec">Tabell<small>${fmtTxt(s.group)}</small></h2>
     <p class="small muted" style="margin:-4px 0 14px">Vinst ger 2 poäng. Vid lika poäng avgör ${u}skillnad, vunna ${u} och inbördes möte. De ${s.advance} bästa i varje grupp går till slutspel.</p>
@@ -766,7 +766,7 @@ function viewScreen() {
   else if (ph === "knockout" || ph === "done") { lbl = ph === "done" ? "Vinnare" : "Slutspel"; body = `<div id="fitbox" style="position:absolute;inset:0"><div id="fitin" style="transform-origin:0 0;position:absolute">${bracketHTML({ bw: 260, rh: 44, gap: 26, cg: 56, top: 40, fs: 22, cw: 260, line: "#3A424C", alwaysChamp: true })}</div></div>`; }
   else { lbl = "Välkommen"; body = screenSched(); }
   return `<div class="scr"><div class="scr-top"><img class="b" src="brand/logo-badge.svg" alt=""><img class="w" src="brand/wordmark-light.svg" alt="">
-    <div class="lbl"><b>${lbl}</b><span>${esc(location.host || "dartfestival.se")}</span></div></div>
+    <div class="lbl"><b>${lbl}</b></div></div>
     <div class="scr-body">${body}</div></div>
     <button class="fsbtn" onclick="document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()">Helskärm</button>`;
 }
