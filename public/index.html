@@ -175,6 +175,7 @@ details.ms[open] summary::after{content:"Dölj"}
 .bwrap.fit{overflow:visible;padding:4px 0 6px}
 .bwrap.fit .bx .r{padding:0 6px;gap:4px}
 .bwrap.fit .rt{letter-spacing:.08em}
+.bk .vrt{font-size:11px;letter-spacing:.18em;text-align:center}
 .bk .champbox.sm{padding:6px 8px;gap:6px;border-left-width:3px}
 .bk .champbox.sm svg.i{width:18px;height:18px}
 .bk .champbox.sm b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -803,7 +804,7 @@ function viewGroups() {
   if (!T.groups?.length) {
     const u = unit(s.group);
     return `<h2 class="sec">Tabell<small>${fmtTxt(s.group)}</small></h2>
-      <p class="small muted" style="margin:-4px 0 14px">Lottningen är inte klar än – grupperna fylls i så fort spelarna är lottade. De ${s.advance} bästa i varje grupp går till slutspel.</p>
+      <p class="small muted" style="margin:-4px 0 14px">Lottningen är inte klar än.</p>
       <div class="grid g2">${plannedGroups().map((n, gi) => `<div class="card flush gcard"><div class="gh"><h3>Grupp ${groupLetter(gi)}</h3><span class="small muted">Ej lottad</span></div>
       <table class="t"><thead><tr><th>#</th><th class="nm">Spelare</th><th>S</th><th>V</th><th>F</th><th class="hide-sm">${u === "set" ? "Set" : "Legs"}</th><th>+/−</th><th>P</th></tr></thead><tbody>
       ${Array.from({ length: n }, (_, i) => `<tr class="${i < s.advance ? "q" : ""}"><td class="pos">${i + 1}</td><td class="nm"><span class="muted">–</span></td><td>0</td><td>0</td><td>0</td><td class="hide-sm">0–0</td><td>0</td><td class="pts">0</td></tr>`).join("")}
@@ -811,7 +812,6 @@ function viewGroups() {
   }
   const me = myPlayer(), u = unit(s.group);
   return `<h2 class="sec">Tabell<small>${fmtTxt(s.group)}</small></h2>
-    <p class="small muted" style="margin:-4px 0 14px">Vinst ger 2 poäng. Vid lika poäng avgör ${u}skillnad, vunna ${u} och inbördes möte. De ${s.advance} bästa i varje grupp går till slutspel.</p>
     <div class="grid g2">` + T.groups.map((g, gi) => {
       const rows = standings(gi), ms = groupMatches(gi), rounds = [...new Set(ms.map(m => m.round))];
       return `<div class="card flush gcard"><div class="gh"><h3>Grupp ${groupLetter(gi)}</h3><span class="small muted">${ms.filter(isDone).length}/${ms.length} spelade</span></div>
@@ -887,21 +887,74 @@ function bracketHTML(o) {
   }
   return `<div class="bk" style="width:${W}px;height:${H}px"><svg class="lines" width="${W}" height="${H}">${lines}</svg>${titles}${boxes}</div>`;
 }
+// Vertikalt träd för mobil: övre halvan går nedåt mot finalen i mitten, undre halvan uppåt
+function vBracketHTML(o) {
+  const M = o.M || T.matches, K = o.K || T.ko, ph = o.ph || {};
+  const R = K.rounds, B = K.size, Wd = o.width, line = o.line;
+  const rh = 26, bh = rh * 2 + 1, lab = 18, vg = 22, rowH = lab + bh + vg, fs = 13;
+  const half = r => B / 2 ** r / 2;                 // matcher per halva i omgång r
+  const n1 = Math.max(1, B / 4), cell = Wd / n1;      // bredd per förstarundematch i en halva
+  const geom = {};                                    // id -> {x,y,w}
+  const rowsTop = R - 1;
+  let boxes = "", lines = "", labels = "";
+  const boxW = r => Math.min(cell * 2 ** (r - 1) - 10, 230), CW = Math.min(Wd * .38, 170);
+  const place = (r, i) => {
+    if (r === R) { const w = Math.min(Wd * .56, 230); return { x: Math.max(0, (Wd - w - CW - 10) / 2), y: lab + rowsTop * rowH, w }; }
+    const top = i < half(r), li = top ? i : i - half(r), w = boxW(r);
+    const cx = (li + .5) * cell * 2 ** (r - 1), x = cx - w / 2;
+    const y = lab + (top ? (r - 1) : (2 * rowsTop - (r - 1))) * rowH;
+    return { x, y, w, top };
+  };
+  const row = (m, p, sc, sd, live, sm) => {
+    const key = sd === 1 ? "p1" : "p2", sl = ph[m.id + "." + key];
+    const cls = m.bye ? "" : isDone(m) ? (m.winner === p ? "w" : "l") : "";
+    const score = (isDone(m) && !m.bye) ? `<span class="s">${sc}</span>` : live ? `<span class="s lv">${sc || 0}</span>` : "";
+    const txt = p ? esc(sm ? shortName(p) : name(p)) : sl ? slotLabel(sl, sm) : m.bye ? (sm ? "W.O." : "Walk-over") : "–";
+    return `<div class="r ${cls} ${p ? "" : "tbd"}" style="height:${rh}px;font-size:${sm ? fs - 1.5 : fs}px"><span>${txt}</span>${score}</div>`;
+  };
+  const labelled = new Set();
+  for (let r = 1; r <= R; r++) for (let i = 0; i < B / 2 ** r; i++) {
+    const m = M[`k${r}-${i}`]; if (!m) continue;
+    const g = place(r, i); geom[m.id] = g;
+    const live = !o.ph && isLive(m);
+    const lk = r + (r === R ? "f" : g.top ? "t" : "b");
+    if (!labelled.has(lk)) { labelled.add(lk); labels += `<div class="rt vrt" style="left:0;top:${g.y - lab}px;width:${Wd}px">${roundName(r, R)}</div>`; }
+    if (live) boxes += `<span class="ltag lvtag" style="left:${g.x + g.w - 44}px;top:${g.y - 13}px;font-size:10px">Live</span>`;
+    boxes += `<div class="bx ${r === R ? "final" : ""} ${m.bye ? "wo" : ""} ${live ? "live" : ""}" style="left:${g.x}px;top:${g.y}px;width:${g.w}px" onclick="openMatch('${m.id}')">${row(m, m.p1, m.l1, 1, live, g.w < 125)}${row(m, m.p2, m.l2, 2, live, g.w < 125)}</div>`;
+  }
+  // linjer
+  for (let r = 1; r < R; r++) for (let i = 0; i < B / 2 ** r; i++) {
+    const m = M[`k${r}-${i}`], n = M[`k${r + 1}-${Math.floor(i / 2)}`]; if (!m || !n) continue;
+    const a = geom[m.id], b = geom[n.id], on = isDone(m) && !m.bye;
+    const ax = a.x + a.w / 2, bx = b.x + b.w / 2;
+    let d;
+    if (r + 1 === R) { const tx = bx + (i % 2 ? b.w / 4 : -b.w / 4); d = a.top ? `M${ax} ${a.y + bh}V${b.y}` : `M${ax} ${a.y}V${b.y + bh}`; if (ax !== tx) d = a.top ? `M${ax} ${a.y + bh}V${(a.y + bh + b.y) / 2}H${tx}V${b.y}` : `M${ax} ${a.y}V${(a.y + b.y + bh) / 2}H${tx}V${b.y + bh}`; }
+    else if (a.top) { const ym = (a.y + bh + b.y) / 2; d = `M${ax} ${a.y + bh}V${ym}H${bx}V${b.y}`; }
+    else { const ym = (b.y + bh + a.y) / 2; d = `M${ax} ${a.y}V${ym}H${bx}V${b.y + bh}`; }
+    lines += `<path d="${d}" stroke="${on ? "var(--red)" : line}" stroke-width="${on ? 2 : 1.5}" fill="none"/>`;
+  }
+  // vinnare bredvid finalen
+  const f = geom[`k${R}-0`];
+  if (f) {
+    const cx = f.x + f.w + 10, cw = CW;
+    lines += `<path d="M${f.x + f.w} ${f.y + bh / 2}H${cx}" stroke="${T.champion ? "var(--red)" : line}" stroke-width="2" fill="none"/>`;
+    boxes += `<div class="champbox sm" style="left:${cx}px;top:${f.y + bh / 2 - 26}px;width:${cw}px;height:52px">${ic("trophy")}<div><small>Vinnare</small><b>${T.champion ? esc(name(T.champion)) : "?"}</b></div></div>`;
+  }
+  const Ht = lab + (2 * rowsTop) * rowH + bh + 4;
+  return `<div class="bk vbk" style="width:${Wd}px;height:${Ht}px"><svg class="lines" width="${Wd}" height="${Ht}">${lines}</svg>${labels}${boxes}</div>`;
+}
 function viewBracket() {
   const s = S();
   const pre = !T.ko ? koPreview() : null;
-  if (!T.ko && !pre) return `<h2 class="sec">Slutspel</h2><div class="card empty"><b>Slutspelet har inte börjat</b>Trädet visas här så fort grupperna är lottade.</div>`;
+  if (!T.ko && !pre) return `<h2 class="sec">Slutspel</h2><div class="card empty"><b>Lottningen är inte klar än</b></div>`;
   const src = pre || {}, R = (pre ? pre.K : T.ko).rounds;
   const narrow = window.innerWidth < 760, compact = narrow && (!canEdit() || !T.ko);
-  let opts;
-  if (compact) {
-    const avail = Math.min(window.innerWidth, 760) - 32 - 20, cg = 12, bw = Math.floor((avail - (R - 1) * cg) / R);
-    const fs = bw < 90 ? 11 : 12.5;
-    opts = { bw, rh: fs < 12 ? 22 : 25, gap: 14, cg, top: 24, fs, cw: bw, line: "#CFC9BD", compact: true };
-  } else opts = { bw: 190, rh: 32, gap: 20, cg: 40, top: 30, fs: 14, cw: 180, line: "#CFC9BD", admin: canEdit() };
-  const note = pre ? `<p class="small muted" style="margin:-4px 0 12px">${T.groups?.length ? "Trädet fylls i så fort en grupp är färdigspelad." : "Trädet fylls i under gruppspelet."} De ${s.advance} bästa i varje grupp går vidare.</p>` : "";
+  const note = !T.groups?.length ? `<p class="small muted" style="margin:-4px 0 12px">Lottningen är inte klar än.</p>` : "";
+  const tree = compact
+    ? vBracketHTML({ width: Math.min(window.innerWidth, 760) - 32 - 24, line: "#CFC9BD", ...src })
+    : bracketHTML({ bw: 190, rh: 32, gap: 20, cg: 40, top: 30, fs: 14, cw: 180, line: "#CFC9BD", admin: canEdit(), ...src });
   return `<h2 class="sec">Slutspel<small>${fmtTxt(s.ko)} · Final: bäst av ${s.final.bestOf} ${unit(s.final)}</small></h2>${note}
-    <div class="card" style="padding:${compact ? "14px 10px 10px" : "16px 8px 8px 16px"}"><div class="bwrap ${compact ? "fit" : ""}">${bracketHTML({ ...opts, ...src })}</div></div>
+    <div class="card" style="padding:${compact ? "14px 12px 12px" : "16px 8px 8px 16px"}"><div class="bwrap ${compact ? "fit" : ""}">${tree}</div></div>
     ${canEdit() && T.ko ? koToFill() : ""}`;
 }
 
@@ -963,7 +1016,7 @@ function screenGroups() {
   const s = S(), G = T.groups.length, cols = G <= 4 ? G : Math.ceil(G / 2);
   return `<div class="sg" style="height:100%;grid-template-columns:repeat(${cols},1fr)">${T.groups.map((g, gi) => `<div class="sgc"><h4>Grupp ${groupLetter(gi)}</h4>
     <table class="stbl"><thead><tr><th></th><th class="nm"></th><th>S</th><th>V</th><th>${unit(s.group) === "set" ? "Set" : "Legs"}</th><th>P</th></tr></thead><tbody>
-    ${standings(gi).map((r, i) => `<tr class="${i < s.advance ? "q" : ""}"><td>${i + 1}</td><td class="nm">${esc(name(r.id))}</td><td>${r.pl}</td><td>${r.w}</td><td>${r.lf}–${r.la}</td><td class="pts">${r.pts}</td></tr>`).join("")}
+    ${standings(gi).map((r, i) => `<tr class="${i < s.advance ? "q" : ""}"><td>${i + 1}</td><td class="nm">${esc(shortName(r.id))}</td><td>${r.pl}</td><td>${r.w}</td><td>${r.lf}–${r.la}</td><td class="pts">${r.pts}</td></tr>`).join("")}
     </tbody></table></div>`).join("")}</div>`;
 }
 function fitScreen() {
