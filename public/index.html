@@ -18,7 +18,7 @@
 <meta property="og:image" content="brand/logo-badge-1024.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
 <style>
 :root{
   --ink:#101418;--ink2:#1B2026;--ink3:#2A313A;--paper:#F4F2ED;--card:#fff;--line:#E3DFD6;--line2:#EEEBE4;
@@ -1057,16 +1057,22 @@ function onErr(e) {
   else $("#view").innerHTML = `<div class="card empty"><b>Kunde inte läsa data</b>${esc(e.message)}</div>`;
 }
 if (DEMO) store.subscribe(onData, onErr);
-else {
+else if (typeof firebase === "undefined") {
+  loaded = true; setTimeout(() => { $("#view").innerHTML = `<div class="card empty"><b>Kunde inte ansluta</b>Kontrollera internetanslutningen och ladda om sidan.<div class="btns" style="justify-content:center"><button class="btn" onclick="location.reload()">Ladda om</button></div></div>`; });
+} else {
   firebase.initializeApp(firebaseConfig);
   auth = firebase.auth(); db = firebase.firestore(); DELETE = firebase.firestore.FieldValue.delete();
+  // Hämta turneringen direkt – vänta inte på inloggningen
+  store.subscribe(onData, onErr);
   auth.onAuthStateChanged(async u => {
-    user = u; isAdmin = false;
+    user = u; isAdmin = false; render(true);
     if (u) { try { isAdmin = (await db.collection("admins").doc(u.uid).get()).exists; } catch (e) { isAdmin = false; } }
-    store.subscribe(onData, onErr);
+    if (readDenied) store.subscribe(onData, onErr);
     if (!isAdmin && tab === "admin") tab = "schema";
     render(true);
   });
+  // Visa ett meddelande om det dröjer
+  setTimeout(() => { if (!loaded) $("#view").innerHTML = `<div class="card empty"><b>Ansluter…</b>Det tar längre tid än vanligt. Kontrollera anslutningen.<div class="btns" style="justify-content:center"><button class="btn ghost" onclick="location.reload()">Ladda om</button></div></div>`; }, 8000);
 }
 render(true);
 </script>
