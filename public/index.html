@@ -214,7 +214,7 @@ details.ms[open] summary::after{content:"Dölj"}
 .adm .hint{font-size:13px;color:var(--mut);margin:6px 0 0}
 .schedrow{display:grid;grid-template-columns:110px 1fr 42px;gap:8px;padding:12px 0;border-top:1px solid var(--line2)}
 .schedrow:first-of-type{border-top:0}
-.schedrow .sub{grid-column:1/-1;display:grid;grid-template-columns:1fr 150px;gap:8px}
+.schedrow .sub{grid-column:1/-1;display:grid;grid-template-columns:1fr;gap:8px}
 @media(max-width:520px){.schedrow .sub{grid-template-columns:1fr}}
 .icob{background:none;border:1px solid var(--line);border-radius:8px;color:var(--mut);display:flex;align-items:center;justify-content:center}
 .icob:hover{color:var(--red);border-color:#F0C9CB}
@@ -415,12 +415,12 @@ const isDone = m => m.status === "done";
 const FMT = (start, bestOf) => ({ start, out: "double", mode: "legs", bestOf, setLegs: 5 });
 const DEFAULT_SETTINGS = { groupCount: 4, advance: 2, group: FMT(501, 3), ko: FMT(501, 5), final: FMT(501, 7) };
 const DEFAULT_SCHEDULE = [
-  { time: "09:30", title: "Incheckning", note: "Registrering och inkastning", kind: "" },
-  { time: "10:00", title: "Lottning", note: "Gruppindelningen visas på storskärmen", kind: "draw" },
-  { time: "10:30", title: "Gruppspel", note: "Alla möter alla i gruppen", kind: "groups" },
-  { time: "15:00", title: "Slutspel", note: "Utslagsmatcher", kind: "ko" },
-  { time: "18:00", title: "Final", note: "", kind: "final" },
-  { time: "18:45", title: "Prisutdelning", note: "", kind: "" }
+  { time: "09:30", title: "Incheckning", kind: "" },
+  { time: "10:00", title: "Lottning", kind: "draw" },
+  { time: "10:30", title: "Gruppspel", kind: "groups" },
+  { time: "15:00", title: "Slutspel", kind: "ko" },
+  { time: "18:00", title: "Final", kind: "final" },
+  { time: "18:45", title: "Prisutdelning", kind: "" }
 ];
 const KINDS = { "": "Övrigt", draw: "Lottning", groups: "Gruppspel", ko: "Slutspel", final: "Final" };
 function S() {
@@ -633,7 +633,7 @@ function viewSchedule() {
   if (!rows.length) h += `<div class="card empty"><b>Schemat kommer snart</b></div>`;
   else h += `<div class="card" style="padding:6px 18px"><div class="tl">${rows.map(({ it, st }) => `
     <div class="tli ${st?.s || ""}"><div class="t num">${esc(it.time || "")}</div><div class="d"><i></i></div>
-      <div class="c"><b>${esc(it.title)}</b>${it.note ? `<p>${esc(it.note)}</p>` : ""}
+      <div class="c"><b>${esc(it.title)}</b>
       ${st?.s === "now" ? `<div class="st live">Pågår${st.txt ? ` · ${esc(st.txt)}` : ""}</div>${st.pct != null ? `<div class="bar"><i style="width:${Math.round(st.pct * 100)}%"></i></div>` : ""}` : ""}
       ${st?.s === "done" && st.txt ? `<div class="st ok">${esc(st.txt)}</div>` : ""}
       </div></div>`).join("")}</div></div>`;
@@ -892,14 +892,13 @@ function schedRow(it = {}) {
     <input type="time" class="s_time" value="${esc(it.time || "")}">
     <input class="s_title" placeholder="Rubrik" value="${esc(it.title || "")}">
     <button class="icob" title="Ta bort" onclick="this.closest('.schedrow').remove()">${ic("x")}</button>
-    <div class="sub"><input class="s_note" placeholder="Beskrivning (valfritt)" value="${esc(it.note || "")}">
-    <select class="s_kind">${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${it.kind === k ? "selected" : ""}>${l}</option>`).join("")}</select></div></div>`;
+    <div class="sub"><select class="s_kind">${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${it.kind === k ? "selected" : ""}>${l === "Övrigt" ? "Ingen koppling" : "Kopplad till " + l.toLowerCase()}</option>`).join("")}</select></div></div>`;
 }
 function addSchedRow() { $("#sched").insertAdjacentHTML("beforeend", schedRow()); $("#sched .schedrow:last-child .s_time").focus(); }
 async function saveSchedule() {
   const items = [...document.querySelectorAll("#sched .schedrow")].map(r => ({
     id: r.dataset.id, time: r.querySelector(".s_time").value, title: r.querySelector(".s_title").value.trim(),
-    note: r.querySelector(".s_note").value.trim(), kind: r.querySelector(".s_kind").value
+    note: "", kind: r.querySelector(".s_kind").value
   })).filter(x => x.title);
   if (await guard(() => store.update({ schedule: items }))) { toast("Schemat är sparat"); render(true); }
 }
