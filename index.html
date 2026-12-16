@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dart-turnering</title>
+<meta name="theme-color" content="#0f172a">
+<meta name="description" content="Gruppspel, slutspel och live-resultat för dart-turneringen">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dart">
+<style>
+:root{
+  --bg:#0f172a;--card:#1e293b;--card2:#273449;--line:#334155;--txt:#f1f5f9;--mut:#94a3b8;
+  --acc:#22c55e;--acc2:#16a34a;--red:#e11d48;--gold:#facc15;--blue:#38bdf8;
+  --r:14px;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+body{padding-bottom:calc(70px + var(--safe-b))}
+button,input,select,textarea{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:20;background:rgba(15,23,42,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  padding:calc(10px + var(--safe-t)) 14px 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+header img{width:32px;height:32px;border-radius:8px}
+header h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{font-size:12px;padding:3px 9px;border-radius:99px;background:var(--card2);color:var(--mut);white-space:nowrap}
+.pill.live{background:var(--red);color:#fff;animation:pulse 1.6s infinite}
+.pill.ok{background:var(--acc2);color:#fff}
+@keyframes pulse{50%{opacity:.6}}
+.iconbtn{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:14px;cursor:pointer}
+main{max-width:900px;margin:0 auto;padding:14px}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:20;display:flex;background:rgba(15,23,42,.96);border-top:1px solid var(--line);padding-bottom:var(--safe-b)}
+nav button{flex:1;background:none;border:0;padding:8px 2px 9px;font-size:11px;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+nav button span{font-size:20px;line-height:1}
+nav button.on{color:var(--acc)}
+h2{font-size:17px;margin:20px 0 10px}
+h2:first-child{margin-top:4px}
+h3{font-size:15px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
+.muted{color:var(--mut)}.small{font-size:13px}.center{text-align:center}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1}
+.btn{background:var(--acc2);color:#fff;border:0;border-radius:10px;padding:11px 16px;font-weight:600;cursor:pointer}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.sec{background:var(--card2);border:1px solid var(--line)}
+.btn.red{background:var(--red)}
+.btn.block{width:100%;margin-top:8px}
+input,select,textarea{background:#0b1222;border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+textarea{min-height:90px}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-weight:600;color:var(--mut);font-size:12px;text-align:center;padding:6px 4px;border-bottom:1px solid var(--line)}
+td{padding:7px 4px;text-align:center;border-bottom:1px solid #263247}
+td.nm,th.nm{text-align:left}
+tr.q td:first-child{box-shadow:inset 3px 0 var(--acc)}
+tr.q td.nm{font-weight:600}
+tr.me td{background:rgba(56,189,248,.1)}
+.match{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--card2);border-radius:12px;margin-bottom:8px;cursor:pointer;border:1px solid transparent}
+.match.live{border-color:var(--red)}
+.match.me{border-color:var(--blue)}
+.match .pl{flex:1;min-width:0}
+.match .pl div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.match .w{font-weight:700}
+.match .l{color:var(--mut)}
+.match .sc{font-weight:700;font-variant-numeric:tabular-nums;text-align:right;min-width:22px}
+.match .tag{font-size:11px;color:var(--mut);text-align:right;min-width:52px}
+.badge{display:inline-block;font-size:11px;padding:2px 7px;border-radius:99px;background:var(--red);color:#fff;font-weight:600}
+.badge.g{background:var(--card);color:var(--mut);border:1px solid var(--line)}
+.champ{background:linear-gradient(135deg,#a16207,#facc15);color:#1c1917;border:0;text-align:center}
+.champ .big{font-size:26px;font-weight:800}
+/* live card */
+.lc{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center}
+.lc .p{text-align:center;padding:8px;border-radius:12px;background:var(--card2);border:2px solid transparent}
+.lc .p.turn{border-color:var(--acc)}
+.lc .rem{font-size:34px;font-weight:800;font-variant-numeric:tabular-nums}
+.lc .legs{font-size:22px;font-weight:800;text-align:center}
+.lc .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* bracket */
+.bracket{display:flex;gap:14px;overflow-x:auto;padding-bottom:10px;scroll-snap-type:x proximity}
+.bcol{min-width:200px;flex:0 0 200px;display:flex;flex-direction:column;justify-content:space-around;scroll-snap-align:start}
+.bcol h3{text-align:center;color:var(--mut);font-size:13px}
+.bm{background:var(--card2);border-radius:10px;margin:6px 0;overflow:hidden;cursor:pointer;border:1px solid var(--line)}
+.bm.live{border-color:var(--red)}
+.bm .r{display:flex;justify-content:space-between;padding:7px 10px;font-size:14px;gap:6px}
+.bm .r+.r{border-top:1px solid var(--line)}
+.bm .r span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bm .r.w{font-weight:700;background:rgba(34,197,94,.12)}
+.bm .r.tbd{color:var(--mut);font-style:italic}
+/* modal */
+.modal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--card);width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + var(--safe-b));max-height:92vh;overflow:auto}
+@media(min-width:600px){.modal{align-items:center}.sheet{border-radius:18px}}
+.sheet h3{font-size:18px}
+.toast{position:fixed;left:50%;bottom:calc(84px + var(--safe-b));transform:translateX(-50%);background:#020617;border:1px solid var(--line);padding:10px 16px;border-radius:12px;z-index:60;font-size:14px;max-width:90vw}
+.banner{background:#422006;border:1px solid #a16207;color:#fde68a;padding:10px 12px;border-radius:12px;font-size:13px;margin-bottom:12px}
+/* scorer */
+.scorer{position:fixed;inset:0;z-index:55;background:var(--bg);display:flex;flex-direction:column;padding:calc(8px + var(--safe-t)) 10px calc(8px + var(--safe-b))}
+.scorer .top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.sp{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sp .p{background:var(--card);border-radius:14px;padding:10px;text-align:center;border:3px solid transparent}
+.sp .p.turn{border-color:var(--acc)}
+.sp .rem{font-size:46px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.sp .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp .co{color:var(--gold);font-size:13px;min-height:18px}
+.entry{font-size:38px;font-weight:800;text-align:center;background:#020617;border-radius:12px;padding:6px;margin:8px 0;min-height:60px;font-variant-numeric:tabular-nums}
+.quick{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:6px}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;flex:1;max-height:330px}
+.k{background:var(--card2);border:1px solid var(--line);border-radius:12px;font-size:22px;font-weight:700;padding:8px 0;cursor:pointer;min-height:48px}
+.quick .k{font-size:15px;min-height:40px}
+.k.ok{background:var(--acc2)}
+.k.warn{background:#7c2d12}
+.hist{font-size:12px;color:var(--mut);text-align:center;min-height:16px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg{display:flex;background:#0b1222;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{flex:1;background:none;border:0;padding:9px 4px;cursor:pointer;color:var(--mut)}
+.seg button.on{background:var(--acc2);color:#fff;font-weight:600}
+.plist{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--card2);border:1px solid var(--line);border-radius:99px;padding:5px 6px 5px 12px;font-size:14px;display:flex;gap:6px;align-items:center}
+.chip button{background:none;border:0;color:var(--mut);cursor:pointer;font-size:16px;padding:0 4px}
+.stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stat div{background:var(--card2);border-radius:10px;padding:8px}
+.stat b{display:block;font-size:20px}
+.progress{height:6px;background:var(--card2);border-radius:9px;overflow:hidden;margin-top:6px}
+.progress i{display:block;height:100%;background:var(--acc)}
+</style>
+</head>
+<body>
+<header>
+  <img src="icons/icon-192.png" alt="">
+  <h1 id="title">Dart-turnering</h1>
+  <span id="status" class="pill"></span>
+  <button id="authBtn" class="iconbtn" onclick="openLogin()">🔒</button>
+</header>
+<main id="view"><p class="muted center" style="margin-top:40px">Laddar…</p></main>
+<nav id="nav"></nav>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+/* =====================================================================
+   1. FIREBASE-KONFIG – klistra in värdena från Firebase-konsolen här.
+      (Projektinställningar → Dina appar → Webbapp → "Config").
+      Så länge apiKey är "FYLL_I" körs appen i DEMOLÄGE (data sparas
+      bara i din egen webbläsare).
+   ===================================================================== */
+const firebaseConfig = {
+  apiKey: "FYLL_I",
+  authDomain: "",
+  projectId: "",
+  storageBucket: "",
+  messagingSenderId: "",
+  appId: ""
+};
+/* ===================================================================== */
+
+const DEMO = !firebaseConfig.apiKey || firebaseConfig.apiKey === "FYLL_I";
+let db = null, auth = null, DELETE = null;
+
+/* ---------------- Datalager ---------------- */
+const store = {
+  listeners: [],
+  unsub: null,
+  subscribe(cb, err) {
+    if (this.unsub) { this.unsub(); this.unsub = null; }
+    if (DEMO) {
+      const emit = () => cb(JSON.parse(localStorage.getItem("dart-demo") || "null"));
+      const onStorage = e => { if (e.key === "dart-demo") emit(); };
+      window.addEventListener("storage", onStorage);
+      this.listeners = [emit];
+      this.unsub = () => { window.removeEventListener("storage", onStorage); this.listeners = []; };
+      emit();
+    } else {
+      this.unsub = db.collection("turnering").doc("aktiv")
+        .onSnapshot(s => cb(s.exists ? s.data() : null), err);
+    }
+  },
+  async set(obj) {
+    obj = clean(obj);
+    if (DEMO) { localStorage.setItem("dart-demo", JSON.stringify(obj)); this.listeners.forEach(f => f()); return; }
+    await db.collection("turnering").doc("aktiv").set(obj);
+  },
+  async update(patch) {
+    if (DEMO) {
+      const o = JSON.parse(localStorage.getItem("dart-demo") || "{}");
+      for (const [path, val] of Object.entries(patch)) {
+        const keys = path.split("."); let t = o;
+        for (let i = 0; i < keys.length - 1; i++) { t[keys[i]] = t[keys[i]] || {}; t = t[keys[i]]; }
+        const last = keys[keys.length - 1];
+        if (val === DELETE) delete t[last]; else t[last] = clean(val);
+      }
+      localStorage.setItem("dart-demo", JSON.stringify(o)); this.listeners.forEach(f => f()); return;
+    }
+    const p = {};
+    for (const [k, v] of Object.entries(patch)) p[k] = v === DELETE ? v : clean(v);
+    await db.collection("turnering").doc("aktiv").update(p);
+  }
+};
+function clean(v) { return v === undefined ? null : JSON.parse(JSON.stringify(v)); }
+
+/* ---------------- Tillstånd ---------------- */
+let T = null;            // turneringsdokumentet
+let user = null, isAdmin = false, readDenied = false, loaded = false;
+let tab = (location.hash || "#oversikt").slice(1);
+let pendingRender = false;
+let scorerId = null, entry = "";
+const myPlayer = () => localStorage.getItem("dart-me") || "";
+
+/* ---------------- Hjälpare ---------------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const uid = () => Math.random().toString(36).slice(2, 10);
+const name = id => id && T?.players?.[id] ? T.players[id].name : (id ? "?" : "");
+const toWin = m => Math.ceil(m.bestOf / 2);
+const outTxt = o => o === "double" ? "double out" : "single out";
+const fmtTxt = f => `${f.start} ${outTxt(f.out)}, bäst av ${f.bestOf}`;
+const groupLetter = i => String.fromCharCode(65 + i);
+function toast(msg, ms = 2600) {
+  const d = document.createElement("div"); d.className = "toast"; d.textContent = msg;
+  document.body.appendChild(d); setTimeout(() => d.remove(), ms);
+}
+function shuffle(a) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+async function guard(fn) {
+  try { await fn(); }
+  catch (e) {
+    console.error(e);
+    toast(e.code === "permission-denied" ? "Ingen behörighet – är du inloggad som admin?" : "Fel: " + (e.message || e), 4000);
+  }
+}
+const allMatches = () => Object.values(T?.matches || {});
+const groupMatches = gi => allMatches().filter(m => m.stage === "group" && m.group === gi).sort((a, b) => a.round - b.round || a.idx - b.idx);
+const koMatches = () => allMatches().filter(m => m.stage === "ko");
+
+/* ---------------- Standard-inställningar ---------------- */
+const DEFAULT_SETTINGS = {
+  groupCount: 4, advance: 2,
+  group: { start: 501, out: "double", bestOf: 3 },
+  ko: { start: 501, out: "double", bestOf: 5 },
+  finalBestOf: 7
+};
+
+/* ---------------- Gruppspel ---------------- */
+function roundRobin(ids) {
+  const a = [...ids]; if (a.length % 2) a.push(null);
+  const n = a.length, rounds = [];
+  for (let r = 0; r < n - 1; r++) {
+    const pairs = [];
+    for (let i = 0; i < n / 2; i++) {
+      const x = a[i], y = a[n - 1 - i];
+      if (x && y) pairs.push(r % 2 ? [y, x] : [x, y]);
+    }
+    rounds.push(pairs);
+    a.splice(1, 0, a.pop());
+  }
+  return rounds;
+}
+function standings(gi) {
+  const g = T.groups[gi];
+  const rows = {};
+  g.players.forEach(p => rows[p] = { id: p, pl: 0, w: 0, l: 0, lf: 0, la: 0, pts: 0 });
+  const ms = groupMatches(gi);
+  ms.filter(m => m.status === "done").forEach(m => {
+    const a = rows[m.p1], b = rows[m.p2]; if (!a || !b) return;
+    a.pl++; b.pl++; a.lf += m.l1; a.la += m.l2; b.lf += m.l2; b.la += m.l1;
+    if (m.winner === m.p1) { a.w++; b.l++; a.pts += 2; } else { b.w++; a.l++; b.pts += 2; }
+  });
+  const h2h = (x, y) => {
+    const m = ms.find(m => m.status === "done" && ((m.p1 === x && m.p2 === y) || (m.p1 === y && m.p2 === x)));
+    return m ? (m.winner === x ? -1 : 1) : 0;
+  };
+  return Object.values(rows).sort((a, b) =>
+    b.pts - a.pts || (b.lf - b.la) - (a.lf - a.la) || b.lf - a.lf || h2h(a.id, b.id) || name(a.id).localeCompare(name(b.id), "sv"));
+}
+function groupsDone() { const ms = allMatches().filter(m => m.stage === "group"); return ms.length > 0 && ms.every(m => m.status === "done"); }
+
+/* ---------------- Slutspel ---------------- */
+function seedOrder(n) { let s = [1]; while (s.length < n) { const m = s.length * 2; s = s.flatMap(x => [x, m + 1 - x]); } return s; }
+function roundName(r, R) { return ["Final", "Semifinal", "Kvartsfinal", "Åttondelsfinal", "Sextondelsfinal"][R - r] || `Omgång ${r}`; }
+function koFormat(r, R) { const f = T.settings.ko; return { start: f.start, out: f.out, bestOf: r === R ? T.settings.finalBestOf : f.bestOf }; }
+
+function buildKnockout() {
+  const adv = T.settings.advance, seeds = [];
+  const tables = T.groups.map((_, gi) => standings(gi));
+  for (let r = 0; r < adv; r++) {
+    const tier = tables.map((t, gi) => t[r] ? { ...t[r], group: gi } : null).filter(Boolean)
+      .sort((a, b) => b.pts - a.pts || (b.lf - b.la) - (a.lf - a.la) || b.lf - a.lf);
+    seeds.push(...tier);
+  }
+  if (seeds.length < 2) throw new Error("För få spelare till slutspel");
+  let B = 2; while (B < seeds.length) B *= 2;
+  const R = Math.log2(B);
+  const order = seedOrder(B);
+  const slots = order.map(s => seeds[s - 1] || null);
+  // undvik att spelare från samma grupp möts i första omgången
+  const clash = (a, b) => a && b && a.group === b.group;
+  for (let p = 0; p < B / 2; p++) {
+    if (!clash(slots[2 * p], slots[2 * p + 1])) continue;
+    for (let d = 1; d < B / 2; d++) {
+      let done = false;
+      for (const q of [p + d, p - d]) {
+        if (q < 0 || q >= B / 2) continue;
+        const A = slots[2 * p], Bq = slots[2 * q + 1], Ap = slots[2 * p + 1], Q = slots[2 * q];
+        if (!Bq) continue;
+        if (!clash(A, Bq) && !clash(Q, Ap)) { slots[2 * p + 1] = Bq; slots[2 * q + 1] = Ap; done = true; break; }
+      }
+      if (done) break;
+    }
+  }
+  const ko = {};
+  for (let r = 1; r <= R; r++) {
+    const cnt = B / 2 ** r;
+    for (let i = 0; i < cnt; i++) {
+      const id = `k${r}-${i}`;
+      ko[id] = { id, stage: "ko", round: r, idx: i, p1: null, p2: null, l1: 0, l2: 0, status: "pending", winner: null, ...koFormat(r, R) };
+      if (r === 1) { ko[id].p1 = slots[2 * i]?.id || null; ko[id].p2 = slots[2 * i + 1]?.id || null; }
+    }
+  }
+  // walk-over (bye)
+  for (let i = 0; i < B / 2; i++) {
+    const m = ko[`k1-${i}`];
+    if ((m.p1 && !m.p2) || (!m.p1 && m.p2)) {
+      m.status = "done"; m.bye = true; m.winner = m.p1 || m.p2;
+      if (R > 1) { const n = ko[`k2-${Math.floor(i / 2)}`]; n[i % 2 ? "p2" : "p1"] = m.winner; }
+    }
+  }
+  return { ko, R, B };
+}
+
+/* ---------------- Resultat ---------------- */
+function nextOf(m) {
+  if (m.stage !== "ko" || m.round >= T.ko.rounds) return null;
+  return { id: `k${m.round + 1}-${Math.floor(m.idx / 2)}`, slot: m.idx % 2 ? "p2" : "p1" };
+}
+function resultPatch(m, l1, l2) {
+  const winner = l1 > l2 ? m.p1 : m.p2;
+  const nm = { ...m, l1, l2, status: "done", winner, doneAt: Date.now() };
+  delete nm.live;
+  const patch = { ["matches." + m.id]: nm };
+  if (m.stage === "ko") {
+    const nx = nextOf(m);
+    if (nx) {
+      const n = T.matches[nx.id];
+      if (n.status !== "pending" && n[nx.slot] !== winner) throw new Error("Nästa match har redan startat – nollställ den först.");
+      patch[`matches.${nx.id}.${nx.slot}`] = winner;
+    } else { patch.champion = winner; patch.phase = "done"; }
+  }
+  return patch;
+}
+async function saveResult(id, l1, l2) {
+  const m = T.matches[id], w = toWin(m);
+  if (!(Math.max(l1, l2) === w && Math.min(l1, l2) < w && Math.min(l1, l2) >= 0)) { toast(`En spelare måste vinna ${w} legs (bäst av ${m.bestOf}).`); return false; }
+  await guard(() => store.update(resultPatch(m, l1, l2)));
+  return true;
+}
+async function resetMatch(id) {
+  const m = T.matches[id];
+  const patch = { ["matches." + id]: { ...m, l1: 0, l2: 0, status: "pending", winner: null, live: null, st: null, doneAt: null } };
+  if (m.stage === "ko") {
+    const nx = nextOf(m);
+    if (nx) {
+      const n = T.matches[nx.id];
+      if (n.status !== "pending") { toast("Nästa match har redan startat – nollställ den först."); return; }
+      patch[`matches.${nx.id}.${nx.slot}`] = null;
+    } else { patch.champion = DELETE; patch.phase = "knockout"; }
+  }
+  await guard(() => store.update(patch));
+}
+
+/* ---------------- Utgångar (checkout) ---------------- */
+const SEGS = (() => {
+  const a = [];
+  for (let i = 20; i >= 1; i--) a.push({ n: "T" + i, v: 3 * i, d: 0 });
+  a.push({ n: "Bull", v: 50, d: 1 }, { n: "25", v: 25, d: 0 });
+  for (let i = 20; i >= 1; i--) a.push({ n: String(i), v: i, d: 0 });
+  for (let i = 20; i >= 1; i--) a.push({ n: "D" + i, v: 2 * i, d: 1 });
+  return a;
+})();
+const NICE_D = [20, 16, 18, 12, 10, 8, 14, 6, 4, 2, 19, 17, 15, 13, 11, 9, 7, 5, 3, 1];
+const FINALS = [...NICE_D.map(i => ({ n: "D" + i, v: 2 * i, d: 1 })), { n: "Bull", v: 50, d: 1 }];
+const IMPOSSIBLE = new Set([163, 166, 169, 172, 173, 175, 176, 178, 179]);
+const BOGEY = new Set([159, 162, 163, 165, 166, 168, 169]);
+function checkout(rem, dbl, darts = 3) {
+  if (rem <= 0 || rem > (dbl ? 170 : 180) || (dbl && BOGEY.has(rem))) return null;
+  const fin = dbl ? FINALS : SEGS;
+  for (const f of fin) if (f.v === rem) return f.n;
+  if (darts < 2) return null;
+  for (const f of fin) for (const a of SEGS) if (a.v + f.v === rem) return `${a.n} ${f.n}`;
+  if (darts < 3) return null;
+  for (const f of fin) for (const a of SEGS) for (const b of SEGS) if (a.v + b.v + f.v === rem) return `${a.n} ${b.n} ${f.n}`;
+  return null;
+}
+
+/* ---------------- Live-scoring ---------------- */
+const emptyStats = () => ({ pts: [0, 0], vis: [0, 0], t180: [0, 0], t140: [0, 0], t100: [0, 0], hiCo: [0, 0] });
+async function startLive(id, starter) {
+  const m = T.matches[id];
+  const nm = { ...m, status: "live", st: m.st || emptyStats(),
+    live: { starter, turn: starter, rem: [m.start, m.start], hist: [] } };
+  await guard(() => store.update({ ["matches." + id]: nm }));
+  openScorer(id);
+}
+function applyVisit(m, score, bust) {
+  m = JSON.parse(JSON.stringify(m));
+  const L = m.live, p = L.turn, before = L.rem[p];
+  let after = before - score, isBust = !!bust;
+  const dbl = m.out === "double";
+  if (after < 0 || (dbl && after === 1)) isBust = true;
+  if (after === 0 && dbl && (score > 170 || BOGEY.has(score))) isBust = true;
+  const s = isBust ? 0 : score;
+  L.hist.push({ p, s, b: isBust });
+  m.st.pts[p] += s; m.st.vis[p]++;
+  if (s === 180) m.st.t180[p]++; else if (s >= 140) m.st.t140[p]++; else if (s >= 100) m.st.t100[p]++;
+  if (!isBust) L.rem[p] = before - s;
+  let legWon = false, matchWon = false;
+  if (!isBust && L.rem[p] === 0) {
+    legWon = true;
+    m.st.hiCo[p] = Math.max(m.st.hiCo[p], s);
+    if (p === 0) m.l1++; else m.l2++;
+    if (Math.max(m.l1, m.l2) >= toWin(m)) matchWon = true;
+    else { L.starter = 1 - L.starter; L.turn = L.starter; L.rem = [m.start, m.start]; L.hist = []; }
+  } else L.turn = 1 - p;
+  return { m, isBust, legWon, matchWon, p };
+}
+async function submitVisit(score, bust = false) {
+  const m = T.matches[scorerId]; if (!m || !m.live) return;
+  if (!(score >= 0 && score <= 180) || IMPOSSIBLE.has(score)) { toast(`${score} går inte att kasta med tre pilar`); return; }
+  const r = applyVisit(m, score, bust);
+  entry = "";
+  if (r.matchWon) {
+    const patch = resultPatch(r.m, r.m.l1, r.m.l2);
+    patch["matches." + m.id].st = r.m.st;
+    await guard(() => store.update(patch));
+    closeScorer();
+    toast(`🎯 ${name(r.p === 0 ? m.p1 : m.p2)} vann matchen ${r.m.l1}–${r.m.l2}!`, 4000);
+    return;
+  }
+  if (r.isBust && !bust) toast("Bust!");
+  if (r.legWon) toast(`Leg till ${name(r.p === 0 ? m.p1 : m.p2)} (${r.m.l1}–${r.m.l2})`);
+  renderScorer(r.m);
+  await guard(() => store.update({ ["matches." + m.id]: r.m }));
+}
+async function undoVisit() {
+  const m = JSON.parse(JSON.stringify(T.matches[scorerId]));
+  const L = m.live;
+  if (!L.hist.length) { toast("Inget att ångra i denna leg"); return; }
+  const v = L.hist.pop();
+  m.st.pts[v.p] -= v.s; m.st.vis[v.p]--;
+  if (v.s === 180) m.st.t180[v.p]--; else if (v.s >= 140) m.st.t140[v.p]--; else if (v.s >= 100) m.st.t100[v.p]--;
+  if (!v.b) L.rem[v.p] += v.s;
+  L.turn = v.p; entry = "";
+  renderScorer(m);
+  await guard(() => store.update({ ["matches." + m.id]: m }));
+}
+async function adjustLegs(side, d) {
+  const m = JSON.parse(JSON.stringify(T.matches[scorerId]));
+  const k = side === 0 ? "l1" : "l2";
+  m[k] = Math.max(0, Math.min(toWin(m) - 1, m[k] + d));
+  await guard(() => store.update({ ["matches." + m.id]: m }));
+}
+
+/* ---------------- Rendering ---------------- */
+const TABS = [
+  ["oversikt", "🏠", "Översikt"],
+  ["grupper", "📋", "Grupper"],
+  ["slutspel", "🏆", "Slutspel"],
+  ["spelare", "👤", "Spelare"],
+  ["admin", "⚙️", "Admin"]
+];
+function renderNav() {
+  $("#nav").innerHTML = TABS.filter(t => t[0] !== "admin" || isAdmin)
+    .map(t => `<button class="${tab === t[0] ? "on" : ""}" onclick="go('${t[0]}')"><span>${t[1]}</span>${t[2]}</button>`).join("");
+  $("#authBtn").textContent = user || (DEMO && isAdmin) ? (isAdmin ? "Admin ✓" : "Logga ut") : "🔒";
+}
+function go(t) { tab = t; location.hash = t; window.scrollTo(0, 0); render(true); }
+window.addEventListener("hashchange", () => { const t = location.hash.slice(1); if (t && t !== tab) { tab = t; render(true); } });
+
+function render(force) {
+  renderNav();
+  const st = $("#status");
+  const live = allMatches().filter(m => m.status === "live").length;
+  if (live) { st.className = "pill live"; st.textContent = `● ${live} live`; }
+  else if (T?.phase === "done") { st.className = "pill ok"; st.textContent = "Avgjord"; }
+  else { st.className = "pill"; st.textContent = { setup: "Förberedelse", groups: "Gruppspel", knockout: "Slutspel" }[T?.phase] || ""; }
+  $("#title").textContent = T?.name || "Dart-turnering";
+  document.title = T?.name || "Dart-turnering";
+
+  if (scorerId) { if (T?.matches?.[scorerId]?.live) renderScorer(T.matches[scorerId]); else closeScorer(); }
+
+  // skriv inte över ett formulär medan man skriver
+  const ae = document.activeElement;
+  if (!force && ae && $("#view").contains(ae) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) { pendingRender = true; return; }
+  pendingRender = false;
+
+  const v = $("#view");
+  if (!loaded) { v.innerHTML = `<p class="muted center" style="margin-top:40px">Laddar…</p>`; return; }
+  let h = DEMO ? `<div class="banner">Demoläge – Firebase är inte konfigurerat ännu. Data sparas bara i den här webbläsaren. Tryck 🔒 och logga in med vad som helst för att testa admin.</div>` : "";
+  if (readDenied) h += `<div class="card center"><p>Logga in för att följa turneringen.</p><button class="btn" onclick="openLogin()">Logga in</button></div>`;
+  else if (!T && tab !== "admin") h += `<div class="card center"><h3>Ingen turnering ännu</h3><p class="muted">Admin har inte skapat turneringen än. Titta in snart!</p></div>`;
+  else h += ({ oversikt: viewOverview, grupper: viewGroups, slutspel: viewBracket, spelare: viewPlayers, admin: viewAdmin }[tab] || viewOverview)();
+  v.innerHTML = h;
+}
+document.addEventListener("focusout", () => setTimeout(() => { if (pendingRender) render(); }, 50));
+
+function matchRow(m, opts = {}) {
+  const me = myPlayer(), isMe = me && (m.p1 === me || m.p2 === me);
+  const done = m.status === "done";
+  const c1 = done ? (m.winner === m.p1 ? "w" : "l") : "", c2 = done ? (m.winner === m.p2 ? "w" : "l") : "";
+  let tag = "";
+  if (m.status === "live") {
+    const L = m.live; tag = `<span class="badge">LIVE</span>${L ? `<div class="small">${L.rem[0]} – ${L.rem[1]}</div>` : ""}`;
+  } else if (m.bye) tag = `<span class="muted small">w.o.</span>`;
+  else if (opts.label) tag = `<span>${opts.label}</span>`;
+  return `<div class="match ${m.status === "live" ? "live" : ""} ${isMe ? "me" : ""}" onclick="openMatch('${m.id}')">
+    <div class="pl"><div class="${c1}">${esc(name(m.p1) || "–")}</div><div class="${c2}">${esc(name(m.p2) || (m.bye ? "(walk-over)" : "–"))}</div></div>
+    ${m.status !== "pending" && !m.bye ? `<div class="sc"><div class="${c1}">${m.l1}</div><div class="${c2}">${m.l2}</div></div>` : ""}
+    <div class="tag">${tag}</div></div>`;
+}
+function stageLabel(m) {
+  if (m.stage === "group") return `Grupp ${groupLetter(m.group)} · omg ${m.round}`;
+  return roundName(m.round, T.ko?.rounds || m.round);
+}
+function liveCard(m) {
+  const L = m.live, avg = i => m.st?.vis[i] ? (m.st.pts[i] / m.st.vis[i]).toFixed(1) : "–";
+  const last = L.hist.slice(-4).map(v => `${esc(name(v.p ? m.p2 : m.p1).split(" ")[0])}: ${v.b ? "bust" : v.s}`).join(" · ");
+  const co = i => { const c = checkout(L.rem[i], m.out === "double"); return c && L.turn === i ? `<div class="small" style="color:var(--gold)">${c}</div>` : ""; };
+  return `<div class="card" onclick="openMatch('${m.id}')" style="cursor:pointer">
+    <div class="row small muted" style="margin-bottom:8px"><span class="badge">LIVE</span><span>${stageLabel(m)}</span><span class="grow"></span><span>${m.start} ${outTxt(m.out)} · bäst av ${m.bestOf}</span></div>
+    <div class="lc">
+      <div class="p ${L.turn === 0 ? "turn" : ""}"><div class="nm">${esc(name(m.p1))}</div><div class="rem">${L.rem[0]}</div>${co(0)}<div class="small muted">snitt ${avg(0)}</div></div>
+      <div class="legs">${m.l1}<span class="muted"> – </span>${m.l2}</div>
+      <div class="p ${L.turn === 1 ? "turn" : ""}"><div class="nm">${esc(name(m.p2))}</div><div class="rem">${L.rem[1]}</div>${co(1)}<div class="small muted">snitt ${avg(1)}</div></div>
+    </div>
+    <div class="hist">${last}</div></div>`;
+}
+
+function viewOverview() {
+  if (!T) return "";
+  let h = "";
+  if (T.champion) h += `<div class="card champ"><div>🏆 Turneringens vinnare</div><div class="big">${esc(name(T.champion))}</div></div>`;
+  const ms = allMatches();
+  const live = ms.filter(m => m.status === "live");
+  if (live.length) h += `<h2>Pågår nu</h2>` + live.map(liveCard).join("");
+  if (T.phase === "setup") {
+    const n = Object.keys(T.players || {}).length;
+    h += `<div class="card"><h3>Turneringen förbereds</h3><p class="muted">${n} anmälda spelare. Gruppspelet lottas snart.</p>
+      <div class="plist">${Object.values(T.players || {}).sort((a, b) => a.name.localeCompare(b.name, "sv")).map(p => `<span class="chip" style="padding-right:12px">${esc(p.name)}</span>`).join("")}</div></div>`;
+  }
+  const real = ms.filter(m => !m.bye);
+  if (real.length) {
+    const d = real.filter(m => m.status === "done").length;
+    h += `<div class="card"><div class="row"><b>${T.phase === "groups" ? "Gruppspel" : T.phase === "knockout" ? "Slutspel" : "Turneringen"}</b><span class="grow"></span><span class="muted small">${d} av ${real.length} matcher spelade</span></div>
+      <div class="progress"><i style="width:${Math.round(100 * d / real.length)}%"></i></div>
+      <div class="small muted" style="margin-top:8px">Gruppspel: ${fmtTxt(T.settings.group)}<br>Slutspel: ${fmtTxt(T.settings.ko)}, final bäst av ${T.settings.finalBestOf}</div></div>`;
+  }
+  const next = ms.filter(m => m.status === "pending" && m.p1 && m.p2)
+    .sort((a, b) => (a.stage === b.stage ? 0 : a.stage === "group" ? -1 : 1) || a.round - b.round || (a.group ?? 0) - (b.group ?? 0) || a.idx - b.idx).slice(0, 6);
+  if (next.length) h += `<h2>Kommande matcher</h2>` + next.map(m => matchRow(m, { label: `<span class="small">${stageLabel(m)}</span>` })).join("");
+  const latest = ms.filter(m => m.status === "done" && !m.bye).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, 8);
+  if (latest.length) h += `<h2>Senaste resultat</h2>` + latest.map(m => matchRow(m, { label: `<span class="small">${stageLabel(m)}</span>` })).join("");
+  return h;
+}
+
+function viewGroups() {
+  if (!T.groups?.length) return `<div class="card center muted">Grupperna är inte lottade än.</div>`;
+  const me = myPlayer();
+  return `<p class="small muted">${fmtTxt(T.settings.group)} · 2 poäng per vinst · de ${T.settings.advance} bästa i varje grupp går vidare (grön markering).</p>` +
+    T.groups.map((g, gi) => {
+      const rows = standings(gi);
+      const ms = groupMatches(gi);
+      const rounds = [...new Set(ms.map(m => m.round))];
+      return `<div class="card"><h3>Grupp ${groupLetter(gi)}</h3>
+      <table><thead><tr><th>#</th><th class="nm">Spelare</th><th>S</th><th>V</th><th>F</th><th>Legs</th><th>+/-</th><th>P</th></tr></thead><tbody>
+      ${rows.map((r, i) => `<tr class="${i < T.settings.advance ? "q" : ""} ${r.id === me ? "me" : ""}"><td>${i + 1}</td><td class="nm">${esc(name(r.id))}</td><td>${r.pl}</td><td>${r.w}</td><td>${r.l}</td><td>${r.lf}-${r.la}</td><td>${r.lf - r.la > 0 ? "+" : ""}${r.lf - r.la}</td><td><b>${r.pts}</b></td></tr>`).join("")}
+      </tbody></table>
+      <details style="margin-top:12px"><summary class="small muted" style="cursor:pointer">Matcher (${ms.filter(m => m.status === "done").length}/${ms.length} spelade)</summary>
+      ${rounds.map(r => `<div class="small muted" style="margin:10px 0 4px">Omgång ${r}</div>` + ms.filter(m => m.round === r).map(m => matchRow(m)).join("")).join("")}
+      </details></div>`;
+    }).join("");
+}
+
+function viewBracket() {
+  if (!T.ko) {
+    if (!T.groups?.length) return `<div class="card center muted">Slutspelet startar efter gruppspelet.</div>`;
+    // preliminärt: vilka går vidare just nu
+    return `<div class="card"><h3>Slutspelet har inte startat</h3><p class="muted small">Just nu skulle dessa gå vidare (${T.settings.advance} per grupp):</p>
+      ${T.groups.map((g, gi) => `<div class="small"><b>Grupp ${groupLetter(gi)}:</b> ${standings(gi).slice(0, T.settings.advance).map(r => esc(name(r.id))).join(", ")}</div>`).join("")}
+      <p class="small muted" style="margin-top:10px">Format: ${fmtTxt(T.settings.ko)}, final bäst av ${T.settings.finalBestOf}</p></div>`;
+  }
+  const R = T.ko.rounds, ms = koMatches();
+  let h = `<p class="small muted">${fmtTxt(T.settings.ko)} · final bäst av ${T.settings.finalBestOf}. Svep åt sidan →</p><div class="bracket">`;
+  for (let r = 1; r <= R; r++) {
+    h += `<div class="bcol"><h3>${roundName(r, R)}</h3>`;
+    ms.filter(m => m.round === r).sort((a, b) => a.idx - b.idx).forEach(m => {
+      const row = (p, l) => {
+        const cls = m.status === "done" ? (m.winner === p ? "w" : "") : "";
+        return `<div class="r ${cls} ${p ? "" : "tbd"}"><span>${p ? esc(name(p)) : (m.bye ? "w.o." : "Ej klar")}</span><span>${m.status !== "pending" && !m.bye ? l : ""}</span></div>`;
+      };
+      h += `<div class="bm ${m.status === "live" ? "live" : ""}" onclick="openMatch('${m.id}')">${row(m.p1, m.l1)}${row(m.p2, m.l2)}</div>`;
+    });
+    h += `</div>`;
+  }
+  h += `</div>`;
+  if (T.champion) h += `<div class="card champ"><div>🏆 Vinnare</div><div class="big">${esc(name(T.champion))}</div></div>`;
+  return h;
+}
+
+function playerStats() {
+  const s = {};
+  Object.keys(T.players || {}).forEach(id => s[id] = { id, pts: 0, vis: 0, t180: 0, t140: 0, t100: 0, hiCo: 0, w: 0, l: 0 });
+  allMatches().forEach(m => {
+    [m.p1, m.p2].forEach((p, i) => {
+      if (!p || !s[p]) return;
+      if (m.st) { s[p].pts += m.st.pts[i]; s[p].vis += m.st.vis[i]; s[p].t180 += m.st.t180[i]; s[p].t140 += m.st.t140[i]; s[p].t100 += m.st.t100[i]; s[p].hiCo = Math.max(s[p].hiCo, m.st.hiCo[i]); }
+      if (m.status === "done" && !m.bye) { if (m.winner === p) s[p].w++; else s[p].l++; }
+    });
+  });
+  return s;
+}
+function viewPlayers() {
+  const ps = Object.entries(T.players || {}).sort((a, b) => a[1].name.localeCompare(b[1].name, "sv"));
+  if (!ps.length) return `<div class="card center muted">Inga spelare än.</div>`;
+  const me = myPlayer(), S = playerStats();
+  let h = `<div class="card"><label style="margin-top:0">Följ en spelare (markeras i blått)</label>
+    <select onchange="localStorage.setItem('dart-me',this.value);render(true)"><option value="">– Välj –</option>
+    ${ps.map(([id, p]) => `<option value="${id}" ${id === me ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></div>`;
+  if (me && T.players[me]) {
+    const x = S[me], avg = x.vis ? (x.pts / x.vis).toFixed(1) : "–";
+    const gi = (T.groups || []).findIndex(g => g.players.includes(me));
+    const mine = allMatches().filter(m => m.p1 === me || m.p2 === me).sort((a, b) => (a.stage === b.stage ? 0 : a.stage === "group" ? -1 : 1) || a.round - b.round);
+    h += `<div class="card"><h3>${esc(name(me))}${gi >= 0 ? ` <span class="badge g">Grupp ${groupLetter(gi)}</span>` : ""}</h3>
+      <div class="stat"><div><b>${x.w}–${x.l}</b><span class="small muted">V–F</span></div><div><b>${avg}</b><span class="small muted">3-pil snitt</span></div><div><b>${x.t180}</b><span class="small muted">180:or</span></div></div>
+      <div class="stat" style="margin-top:8px"><div><b>${x.t140}</b><span class="small muted">140+</span></div><div><b>${x.t100}</b><span class="small muted">100+</span></div><div><b>${x.hiCo || "–"}</b><span class="small muted">Högsta utgång</span></div></div>
+      <div style="margin-top:12px">${mine.map(m => matchRow(m, { label: `<span class="small">${stageLabel(m)}</span>` })).join("") || `<p class="muted small">Inga matcher ännu.</p>`}</div></div>`;
+  }
+  const list = Object.values(S).filter(x => x.vis > 0);
+  if (list.length) {
+    const top = (arr, f, fmt) => arr.slice(0, 5).map((x, i) => `<tr><td>${i + 1}</td><td class="nm">${esc(name(x.id))}</td><td><b>${fmt(x)}</b></td></tr>`).join("");
+    const byAvg = [...list].sort((a, b) => b.pts / b.vis - a.pts / a.vis);
+    const by180 = [...list].filter(x => x.t180).sort((a, b) => b.t180 - a.t180);
+    const byCo = [...list].filter(x => x.hiCo).sort((a, b) => b.hiCo - a.hiCo);
+    h += `<h2>Statistik</h2><p class="small muted">Gäller matcher som scorats live.</p>
+      <div class="card"><h3>Bäst snitt (3 pilar)</h3><table>${top(byAvg, 0, x => (x.pts / x.vis).toFixed(1))}</table></div>
+      ${by180.length ? `<div class="card"><h3>Flest 180:or</h3><table>${top(by180, 0, x => x.t180)}</table></div>` : ""}
+      ${byCo.length ? `<div class="card"><h3>Högsta utgång</h3><table>${top(byCo, 0, x => x.hiCo)}</table></div>` : ""}`;
+  }
+  return h;
+}
+
+/* ---------------- Admin ---------------- */
+function fmtEditor(key, f, locked) {
+  const dis = locked ? "disabled" : "";
+  return `<div class="grid3">
+    <div><label>Start</label><select ${dis} onchange="setFmt('${key}','start',+this.value)">${[301, 501, 701].map(s => `<option ${f.start === s ? "selected" : ""}>${s}</option>`).join("")}</select></div>
+    <div><label>Utgång</label><select ${dis} onchange="setFmt('${key}','out',this.value)"><option value="double" ${f.out === "double" ? "selected" : ""}>Double out</option><option value="single" ${f.out === "single" ? "selected" : ""}>Single out</option></select></div>
+    <div><label>Bäst av (legs)</label><select ${dis} onchange="setFmt('${key}','bestOf',+this.value)">${[1, 3, 5, 7, 9, 11].map(s => `<option ${f.bestOf === s ? "selected" : ""}>${s}</option>`).join("")}</select></div>
+  </div>`;
+}
+function viewAdmin() {
+  if (!isAdmin) return `<div class="card center"><p>Endast för admin.</p><button class="btn" onclick="openLogin()">Logga in</button></div>`;
+  if (!T) return `<div class="card"><h3>Skapa turnering</h3><label>Namn</label><input id="tname" value="Dart-turnering ${new Date().getFullYear()}">
+    <button class="btn block" onclick="createTournament()">Skapa</button></div>`;
+  const S = T.settings, ph = T.phase, np = Object.keys(T.players || {}).length;
+  const anyGroupResult = allMatches().some(m => m.stage === "group" && m.status !== "pending");
+  const anyKoResult = koMatches().some(m => m.status !== "pending" && !m.bye);
+  let h = `<div class="card"><h3>Turnering</h3><label>Namn</label>
+    <div class="row"><input id="tname" class="grow" style="width:auto" value="${esc(T.name)}"><button class="btn sec" onclick="guard(()=>store.update({name:$('#tname').value.trim()||'Dart-turnering'})).then(()=>toast('Sparat'))">Spara</button></div></div>`;
+
+  h += `<div class="card"><h3>Upplägg</h3>
+    <div class="grid2"><div><label>Antal grupper</label><select ${ph !== "setup" ? "disabled" : ""} onchange="setSetting('groupCount',+this.value)">${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option ${S.groupCount === n ? "selected" : ""}>${n}</option>`).join("")}</select></div>
+    <div><label>Går vidare per grupp</label><select ${T.ko ? "disabled" : ""} onchange="setSetting('advance',+this.value)">${[1, 2, 3, 4].map(n => `<option ${S.advance === n ? "selected" : ""}>${n}</option>`).join("")}</select></div></div>
+    ${np ? `<p class="small muted">${np} spelare → ca ${Math.floor(np / S.groupCount)}–${Math.ceil(np / S.groupCount)} per grupp, ${S.groupCount * S.advance} till slutspel.</p>` : ""}
+    <h3 style="margin-top:14px">Gruppspel</h3>${fmtEditor("group", S.group, anyGroupResult)}
+    <h3 style="margin-top:14px">Slutspel</h3>${fmtEditor("ko", S.ko, anyKoResult)}
+    <label>Final, bäst av</label><select ${T.phase === "done" ? "disabled" : ""} onchange="setSetting('finalBestOf',+this.value)">${[1, 3, 5, 7, 9, 11, 13].map(s => `<option ${S.finalBestOf === s ? "selected" : ""}>${s}</option>`).join("")}</select>
+    <p class="small muted">Formatändringar gäller matcher som inte har startat.</p></div>`;
+
+  h += `<div class="card"><h3>Spelare (${np})</h3>`;
+  if (ph === "setup") {
+    h += `<label>Lägg till (ett namn per rad)</label><textarea id="newp" placeholder="Anna&#10;Bertil&#10;Cecilia"></textarea>
+      <button class="btn block" onclick="addPlayers()">Lägg till</button>`;
+  } else h += `<p class="small muted">Spelarlistan är låst efter lottningen. Byta namn går fortfarande.</p>`;
+  h += `<div class="plist" style="margin-top:12px">${Object.entries(T.players || {}).sort((a, b) => a[1].name.localeCompare(b[1].name, "sv"))
+    .map(([id, p]) => `<span class="chip">${esc(p.name)}<button title="Byt namn" onclick="renamePlayer('${id}')">✎</button>${ph === "setup" ? `<button title="Ta bort" onclick="removePlayer('${id}')">✕</button>` : ""}</span>`).join("")}</div>
+    ${ph === "setup" && np === 0 ? `<button class="btn sec block" onclick="addTestPlayers()">Fyll med 24 testspelare</button>` : ""}</div>`;
+
+  h += `<div class="card"><h3>Gång</h3>`;
+  if (ph === "setup") h += `<p class="small muted">Lottar spelarna slumpvis i ${S.groupCount} grupper och skapar alla gruppmatcher (alla möter alla).</p>
+      <button class="btn block" ${np < 2 ? "disabled" : ""} onclick="drawGroups()">🎲 Lotta grupper</button>`;
+  if (ph === "groups") {
+    h += `<button class="btn block" onclick="startKnockout()">🏆 Starta slutspel</button>
+      <p class="small muted">Tar de ${S.advance} bästa från varje grupp. Gruppettor seedas mot grupptvåor, och spelare från samma grupp undviks i första omgången.</p>
+      ${!anyGroupResult ? `<button class="btn sec block" onclick="drawGroups()">🎲 Lotta om grupperna</button>` : ""}
+      <button class="btn sec block" onclick="backToSetup()">↩︎ Tillbaka till förberedelse (raderar matcher)</button>`;
+  }
+  if (ph === "knockout" || ph === "done") {
+    if (!anyKoResult) h += `<button class="btn sec block" onclick="startKnockout(true)">↻ Gör om slutspelsträdet</button>`;
+    h += `<button class="btn sec block" onclick="cancelKnockout()">↩︎ Tillbaka till gruppspel (raderar slutspel)</button>`;
+  }
+  h += `</div>`;
+  h += `<div class="card"><h3>Så fyller du i resultat</h3><p class="small muted">Tryck på en match (under Översikt, Grupper eller Slutspel). Välj <b>Live-scoring</b> för att räkna poäng kast för kast – tittarna ser ställningen direkt – eller <b>Fyll i resultat</b> för att bara skriva in antal vunna legs.</p></div>`;
+  h += `<div class="card"><button class="btn red block" onclick="deleteTournament()">Radera hela turneringen</button>
+    <button class="btn sec block" onclick="logout()">Logga ut</button></div>`;
+  return h;
+}
+
+async function createTournament() {
+  await guard(() => store.set({ name: $("#tname").value.trim() || "Dart-turnering", phase: "setup", settings: DEFAULT_SETTINGS, players: {}, groups: [], matches: {}, createdAt: Date.now() }));
+}
+async function setSetting(k, v) {
+  const patch = { ["settings." + k]: v };
+  if (k === "finalBestOf" && T.ko) {
+    const f = T.matches[`k${T.ko.rounds}-0`]; if (f && f.status === "pending") patch[`matches.${f.id}.bestOf`] = v;
+  }
+  await guard(() => store.update(patch));
+}
+async function setFmt(key, field, v) {
+  const patch = { [`settings.${key}.${field}`]: v };
+  allMatches().forEach(m => {
+    if (m.status !== "pending" || m.bye) return;
+    if (key === "group" && m.stage === "group") patch[`matches.${m.id}.${field}`] = v;
+    if (key === "ko" && m.stage === "ko" && !(field === "bestOf" && m.round === T.ko.rounds)) patch[`matches.${m.id}.${field}`] = v;
+  });
+  await guard(() => store.update(patch));
+}
+async function addPlayers() {
+  const existing = new Set(Object.values(T.players || {}).map(p => p.name.toLowerCase()));
+  const names = $("#newp").value.split("\n").map(s => s.trim()).filter(Boolean).filter(n => !existing.has(n.toLowerCase()));
+  if (!names.length) { toast("Inga nya namn"); return; }
+  const patch = {}; names.forEach(n => patch["players." + uid()] = { name: n.slice(0, 40) });
+  await guard(() => store.update(patch));
+  toast(`${names.length} spelare tillagda`);
+}
+async function addTestPlayers() {
+  const n = "Anna Bertil Cecilia David Erik Fia Gustav Hanna Ivar Jenny Kalle Lisa Måns Nora Olle Petra Rasmus Sara Tobbe Ulla Viktor Wilma Yngve Åsa".split(" ");
+  const patch = {}; n.forEach(x => patch["players." + uid()] = { name: x });
+  await guard(() => store.update(patch));
+}
+async function removePlayer(id) { if (confirm(`Ta bort ${name(id)}?`)) await guard(() => store.update({ ["players." + id]: DELETE })); }
+async function renamePlayer(id) {
+  const n = prompt("Nytt namn", name(id)); if (!n || !n.trim()) return;
+  await guard(() => store.update({ [`players.${id}.name`]: n.trim().slice(0, 40) }));
+}
+async function drawGroups() {
+  const ids = shuffle(Object.keys(T.players || {})), G = Math.min(T.settings.groupCount, Math.floor(ids.length / 2)) || 1;
+  if (T.phase === "groups" && !confirm("Lotta om grupperna? Alla gruppmatcher skapas på nytt.")) return;
+  const groups = Array.from({ length: G }, () => ({ players: [] }));
+  ids.forEach((id, i) => groups[i % G].players.push(id));
+  const matches = {}, f = T.settings.group;
+  groups.forEach((g, gi) => roundRobin(g.players).forEach((pairs, ri) => pairs.forEach(([a, b], idx) => {
+    const id = `g${gi}-${ri + 1}-${idx}`;
+    matches[id] = { id, stage: "group", group: gi, round: ri + 1, idx, p1: a, p2: b, l1: 0, l2: 0, status: "pending", winner: null, start: f.start, out: f.out, bestOf: f.bestOf };
+  })));
+  await guard(() => store.update({ groups, matches, phase: "groups", "settings.groupCount": G, ko: DELETE, champion: DELETE }));
+  toast("Grupperna är lottade!");
+}
+async function backToSetup() {
+  if (!confirm("Radera alla gruppmatcher och resultat och gå tillbaka till förberedelse?")) return;
+  await guard(() => store.update({ groups: [], matches: {}, phase: "setup", ko: DELETE, champion: DELETE }));
+}
+async function startKnockout(redo) {
+  if (!redo && !groupsDone() && !confirm("Alla gruppmatcher är inte spelade. Starta slutspelet ändå med nuvarande tabeller?")) return;
+  if (redo && !confirm("Gör om slutspelsträdet?")) return;
+  if (allMatches().some(m => m.stage === "group" && m.status === "live")) { toast("Avsluta pågående gruppmatcher först."); return; }
+  try {
+    const { ko, R, B } = buildKnockout();
+    const matches = {}; allMatches().filter(m => m.stage === "group").forEach(m => matches[m.id] = m);
+    Object.assign(matches, ko);
+    await guard(() => store.update({ matches, ko: { rounds: R, size: B }, phase: "knockout", champion: DELETE }));
+    go("slutspel");
+  } catch (e) { toast(e.message); }
+}
+async function cancelKnockout() {
+  if (!confirm("Radera hela slutspelet och gå tillbaka till gruppspel?")) return;
+  const matches = {}; allMatches().filter(m => m.stage === "group").forEach(m => matches[m.id] = m);
+  await guard(() => store.update({ matches, ko: DELETE, phase: "groups", champion: DELETE }));
+}
+async function deleteTournament() {
+  if (prompt('Skriv RADERA för att radera hela turneringen') !== "RADERA") return;
+  if (DEMO) { localStorage.removeItem("dart-demo"); store.listeners.forEach(f => f()); return; }
+  await guard(() => db.collection("turnering").doc("aktiv").delete());
+}
+
+/* ---------------- Modaler ---------------- */
+function modal(html) {
+  closeModal();
+  const d = document.createElement("div"); d.className = "modal"; d.id = "modal";
+  d.innerHTML = `<div class="sheet">${html}</div>`;
+  d.addEventListener("click", e => { if (e.target === d) closeModal(); });
+  document.body.appendChild(d);
+}
+function closeModal() { $("#modal")?.remove(); }
+
+function openMatch(id) {
+  const m = T.matches[id]; if (!m) return;
+  const known = m.p1 && m.p2;
+  let h = `<div class="small muted">${stageLabel(m)} · ${m.start} ${outTxt(m.out)} · bäst av ${m.bestOf} (först till ${toWin(m)})</div>
+    <h3 style="margin:8px 0 12px">${esc(name(m.p1) || "Ej klar")} – ${esc(name(m.p2) || (m.bye ? "walk-over" : "Ej klar"))}</h3>`;
+  if (m.status !== "pending" && !m.bye) h += `<div class="center" style="font-size:34px;font-weight:800;margin-bottom:10px">${m.l1} – ${m.l2}</div>`;
+  if (m.st && m.st.vis[0] + m.st.vis[1] > 0) {
+    const a = i => m.st.vis[i] ? (m.st.pts[i] / m.st.vis[i]).toFixed(1) : "–";
+    h += `<table><tr><th class="nm"></th><th>${esc(name(m.p1))}</th><th>${esc(name(m.p2))}</th></tr>
+      <tr><td class="nm">3-pil snitt</td><td>${a(0)}</td><td>${a(1)}</td></tr>
+      <tr><td class="nm">180</td><td>${m.st.t180[0]}</td><td>${m.st.t180[1]}</td></tr>
+      <tr><td class="nm">140+</td><td>${m.st.t140[0]}</td><td>${m.st.t140[1]}</td></tr>
+      <tr><td class="nm">100+</td><td>${m.st.t100[0]}</td><td>${m.st.t100[1]}</td></tr>
+      <tr><td class="nm">Högsta utgång</td><td>${m.st.hiCo[0] || "–"}</td><td>${m.st.hiCo[1] || "–"}</td></tr></table>`;
+  }
+  if (isAdmin && known && !m.bye) {
+    if (m.status === "live") h += `<button class="btn block" onclick="closeModal();openScorer('${id}')">🎯 Fortsätt live-scoring</button>`;
+    else if (m.status === "pending") h += `<label>Live-scoring – vem börjar?</label><div class="grid2">
+        <button class="btn" onclick="closeModal();startLive('${id}',0)">${esc(name(m.p1))}</button>
+        <button class="btn" onclick="closeModal();startLive('${id}',1)">${esc(name(m.p2))}</button></div>`;
+    h += `<label>Fyll i resultat (vunna legs)</label><div class="row">
+      <input id="rl1" type="number" inputmode="numeric" min="0" max="${toWin(m)}" value="${m.status === "pending" ? "" : m.l1}" placeholder="${esc(name(m.p1))}" style="flex:1;width:auto">
+      <span>–</span>
+      <input id="rl2" type="number" inputmode="numeric" min="0" max="${toWin(m)}" value="${m.status === "pending" ? "" : m.l2}" placeholder="${esc(name(m.p2))}" style="flex:1;width:auto"></div>
+      <button class="btn block" onclick="saveResult('${id}',+$('#rl1').value,+$('#rl2').value).then(ok=>ok&&closeModal())">Spara resultat</button>
+      ${m.status !== "pending" ? `<button class="btn sec block" onclick="if(confirm('Nollställ matchen? Resultat och statistik försvinner.')){closeModal();resetMatch('${id}')}">Nollställ match</button>` : ""}`;
+  }
+  h += `<button class="btn sec block" onclick="closeModal()">Stäng</button>`;
+  modal(h);
+}
+
+function openLogin() {
+  if (user || (DEMO && isAdmin)) {
+    modal(`<h3>${user ? esc(user.email) : "Demo-admin"}</h3><p class="muted small">${isAdmin ? "Du är inloggad som admin." : "Du är inloggad (tittare)."}</p>
+      <button class="btn block" onclick="logout()">Logga ut</button><button class="btn sec block" onclick="closeModal()">Stäng</button>`);
+    return;
+  }
+  modal(`<h3>Logga in</h3><p class="small muted">Tittare behöver inte logga in. Inloggning behövs för att fylla i resultat.</p>
+    <form onsubmit="event.preventDefault();login()">
+    <label>E-post</label><input id="lem" type="email" autocomplete="username" required>
+    <label>Lösenord</label><input id="lpw" type="password" autocomplete="current-password" required>
+    <button class="btn block" type="submit">Logga in</button></form>
+    <button class="btn sec block" onclick="closeModal()">Avbryt</button>`);
+  setTimeout(() => $("#lem")?.focus(), 50);
+}
+async function login() {
+  if (DEMO) { isAdmin = true; closeModal(); render(true); toast("Inloggad (demo)"); return; }
+  try {
+    await auth.signInWithEmailAndPassword($("#lem").value.trim(), $("#lpw").value);
+    closeModal();
+  } catch (e) {
+    toast({ "auth/invalid-credential": "Fel e-post eller lösenord", "auth/wrong-password": "Fel lösenord", "auth/user-not-found": "Kontot finns inte", "auth/too-many-requests": "För många försök – vänta en stund" }[e.code] || e.message, 4000);
+  }
+}
+async function logout() {
+  closeModal();
+  if (DEMO) { isAdmin = false; } else await auth.signOut();
+  if (tab === "admin") go("oversikt"); else render(true);
+}
+
+/* ---------------- Scorer-vy ---------------- */
+function openScorer(id) {
+  scorerId = id; entry = "";
+  let d = $("#scorer");
+  if (!d) { d = document.createElement("div"); d.id = "scorer"; d.className = "scorer"; document.body.appendChild(d); }
+  renderScorer(T.matches[id]);
+}
+function closeScorer() { scorerId = null; $("#scorer")?.remove(); }
+function renderScorer(m) {
+  const d = $("#scorer"); if (!d || !m?.live) return;
+  const L = m.live, dbl = m.out === "double";
+  const avg = i => m.st?.vis[i] ? (m.st.pts[i] / m.st.vis[i]).toFixed(1) : "–";
+  const p = (i, pid, legs) => `<div class="p ${L.turn === i ? "turn" : ""}">
+      <div class="nm">${L.starter === i ? "● " : ""}${esc(name(pid))}</div>
+      <div class="rem">${L.rem[i]}</div>
+      <div class="co">${checkout(L.rem[i], dbl) || ""}</div>
+      <div class="row" style="justify-content:center;gap:6px"><button class="iconbtn" onclick="adjustLegs(${i},-1)">−</button><b style="font-size:20px">${legs}</b><button class="iconbtn" onclick="adjustLegs(${i},1)">+</button></div>
+      <div class="small muted">snitt ${avg(i)}</div></div>`;
+  const hist = L.hist.slice(-6).map(v => `${v.p === 0 ? "◀" : "▶"} ${v.b ? "bust" : v.s}`).join("  ");
+  const q = [26, 41, 45, 60, 81, 85, 100, 121, 140, 180];
+  d.innerHTML = `<div class="top"><button class="iconbtn" onclick="closeScorer()">✕ Stäng</button>
+      <div class="grow small muted center">${stageLabel(m)} · ${m.start} ${dbl ? "DO" : "SO"} · först till ${toWin(m)}</div>
+      <button class="iconbtn" onclick="undoVisit()">↶ Ångra</button></div>
+    <div class="sp">${p(0, m.p1, m.l1)}${p(1, m.p2, m.l2)}</div>
+    <div class="hist">${hist || "Ny leg – " + esc(name(L.starter === 0 ? m.p1 : m.p2)) + " börjar"}</div>
+    <div class="entry">${entry || `<span class="muted" style="font-size:18px">${esc(name(L.turn === 0 ? m.p1 : m.p2))} kastar…</span>`}</div>
+    <div class="quick">${q.map(x => `<button class="k" onclick="submitVisit(${x})">${x}</button>`).join("")}</div>
+    <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button class="k" onclick="key(${n})">${n}</button>`).join("")}
+      <button class="k warn" onclick="entry?key('back'):submitVisit(0,true)">${entry ? "⌫" : "Bust"}</button>
+      <button class="k" onclick="key(0)">0</button>
+      <button class="k ok" onclick="key('ok')">${entry ? "OK" : "Utgång"}</button></div>`;
+}
+function key(k) {
+  const m = T.matches[scorerId]; if (!m) return;
+  if (k === "back") entry = entry.slice(0, -1);
+  else if (k === "ok") {
+    if (!entry) { // "Utgång" = resten checkas ut
+      const r = m.live.rem[m.live.turn];
+      if (confirm(`Utgång på ${r}?`)) submitVisit(r);
+      return;
+    }
+    submitVisit(parseInt(entry, 10)); return;
+  } else if (entry.length < 3) { entry = (entry + k).replace(/^0+(?=\d)/, ""); if (+entry > 180) entry = String(k); }
+  renderScorer(m);
+}
+document.addEventListener("keydown", e => {
+  if (!scorerId) return;
+  if (/^\d$/.test(e.key)) key(+e.key);
+  else if (e.key === "Backspace") key("back");
+  else if (e.key === "Enter") { e.preventDefault(); key("ok"); }
+});
+
+/* ---------------- Start ---------------- */
+function onData(d) { T = d; loaded = true; readDenied = false; render(); }
+function onErr(e) {
+  console.error(e); loaded = true;
+  if (e.code === "permission-denied") { readDenied = true; T = null; render(true); }
+  else { $("#view").innerHTML = `<div class="card">Kunde inte läsa data: ${esc(e.message)}</div>`; }
+}
+if (DEMO) {
+  DELETE = { __del: 1 };
+  store.subscribe(onData, onErr);
+} else {
+  firebase.initializeApp(firebaseConfig);
+  auth = firebase.auth(); db = firebase.firestore(); DELETE = firebase.firestore.FieldValue.delete();
+  auth.onAuthStateChanged(async u => {
+    user = u; isAdmin = false;
+    if (u) {
+      try { isAdmin = (await db.collection("admins").doc(u.uid).get()).exists; } catch (e) { isAdmin = false; }
+    }
+    store.subscribe(onData, onErr);
+    if (!isAdmin && tab === "admin") tab = "oversikt";
+    render(true);
+  });
+}
+render(true);
+</script>
+</body>
+</html>
