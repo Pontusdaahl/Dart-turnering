@@ -920,7 +920,7 @@ function viewSignup() {
       <h2>Anmäl dig till festivalen</h2>
       <p>Samla gänget, ta med pilarna och var med när Örkelljungas dartmästare koras.</p>
       <a class="su-btn" href="${SIGNUP_URL}" target="_blank" rel="noopener">${ic("anmalan")}<span>Anmäl dig här</span>${ic("ext")}</a>
-      ${n ? `<div class="su-n">${n} anmälda hittills</div>` : ""}
+      ${n ? `<div class="su-n">${n} anmälda tävlande hittills</div>` : ""}
     </section>
     <div class="su-price">
       <div class="card"><small>Tävlande</small><b class="num">200<span> kr</span></b><p>Anmälningsavgift</p></div>
@@ -933,12 +933,12 @@ function viewSignup() {
     </div>
     <h2 class="sec">Bra att veta</h2>
     <div class="grid g2 su-info">
-      <div class="card"><div class="ic">${ic("beer")}</div><div><b>Det är en fest</b><p>Dart Festival är lika mycket fest som tävling. Du får ta med egen dryck, även alkohol.</p></div></div>
+      <div class="card"><div class="ic">${ic("beer")}</div><div><b>Det är en fest</b><p>Dart Festival är lika mycket fest som tävling. Ta med egen alkohol!</p></div></div>
       <div class="card"><div class="ic">${ic("trophy")}</div><div><b>Gruppspel och slutspel</b><p>Alla spelar gruppspel, de bästa går vidare till slutspel och en final avgör vem som tar hem potten.</p></div></div>
-      ${date ? `<div class="card"><div class="ic">${ic("cal")}</div><div><b>${esc(date[0].toUpperCase() + date.slice(1))}</b><p>${tm ? `Första punkten i schemat börjar ${tm}.` : "Se schemat på startsidan."}</p></div></div>` : ""}
+      ${date ? `<div class="card"><div class="ic">${ic("cal")}</div><div><b>${esc(date[0].toUpperCase() + date.slice(1))}</b><p>${tm ? `Det drar igång ${tm}` : "Se schemat på startsidan."}</p></div></div>` : ""}
       ${e.place ? `<div class="card"><div class="ic">${ic("pin")}</div><div><b>${esc(e.place)}</b><p>Här går festivalen av stapeln.</p></div></div>` : ""}
     </div>
-    <div class="su-foot"><a class="su-btn" href="${SIGNUP_URL}" target="_blank" rel="noopener">${ic("anmalan")}<span>Anmäl dig här</span>${ic("ext")}</a></div>`;
+`;
 }
 function viewLive() {
   const e = T ? ev() : {};
