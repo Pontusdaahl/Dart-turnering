@@ -111,6 +111,34 @@ textarea{min-height:110px;resize:vertical}
 .reg>div{display:flex;align-items:baseline;gap:8px}
 .reg b{font:800 34px/1 var(--display);color:var(--ink)}
 .reg span{font:700 14px var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
+.su-hero{background:var(--ink);color:var(--cream);border-radius:12px;padding:30px 22px;text-align:center;margin-bottom:14px;position:relative;overflow:hidden}
+.su-hero::before{content:"";position:absolute;inset:auto -60px -90px auto;width:240px;height:240px;border-radius:50%;border:26px solid rgba(215,38,46,.18)}
+.su-hero .kicker{color:#A9B0BA}
+.su-hero h2{font:800 38px/1 var(--display);text-transform:uppercase;margin:10px 0 10px}
+.su-hero p{color:#C9CED4;margin:0 auto 22px;max-width:440px}
+.su-btn{display:inline-flex;align-items:center;gap:10px;background:var(--red);color:#fff;text-decoration:none;border-radius:10px;padding:16px 24px;font:800 20px/1 var(--display);letter-spacing:.06em;text-transform:uppercase;box-shadow:0 6px 18px rgba(215,38,46,.35);transition:transform .15s,background .15s;position:relative}
+.su-btn:hover{background:var(--red2);transform:translateY(-1px)}
+.su-btn:active{transform:translateY(1px)}
+.su-btn svg.i{width:22px;height:22px}
+.su-btn svg.i:last-child{width:16px;height:16px;opacity:.75}
+.su-n{margin-top:14px;font:600 13px var(--display);letter-spacing:.14em;text-transform:uppercase;color:#A9B0BA}
+.su-price{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:8px}
+.su-price .card{text-align:center;padding:18px 10px;margin:0}
+.su-price small{font:700 12px var(--display);letter-spacing:.2em;text-transform:uppercase;color:var(--mut)}
+.su-price b{display:block;font:800 52px/1 var(--display);color:var(--ink);margin:6px 0 4px}
+.su-price b span{font-size:22px;color:var(--mut)}
+.su-price p{margin:0;font-size:14px;color:var(--mut)}
+.su-flow{padding:6px 18px}
+.su-flow .fs{display:flex;gap:14px;align-items:flex-start;padding:14px 0}
+.su-flow .fs+.fs{border-top:1px solid var(--line2)}
+.su-flow i{flex:none;width:32px;height:32px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font:800 17px var(--display);font-style:normal}
+.su-flow b,.su-info b{font:700 18px var(--display);text-transform:uppercase;letter-spacing:.02em}
+.su-flow p,.su-info p{margin:2px 0 0;color:var(--mut);font-size:14px}
+.su-info .card{display:flex;gap:14px;align-items:flex-start;margin:0}
+.su-info .ic{flex:none;width:42px;height:42px;border-radius:10px;background:#FBEDEE;display:grid;place-items:center}
+.su-info .ic svg.i{color:var(--red);width:22px;height:22px}
+.su-foot{text-align:center;margin:26px 0 10px}
+@media(max-width:560px){.su-hero h2{font-size:32px}.su-btn{font-size:18px;padding:15px 20px}.su-price b{font-size:44px}}
 .count{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:-10px 0 22px}
 .count>div{background:var(--card);border:1px solid var(--line);border-radius:10px;text-align:center;padding:12px 4px 10px}
 .count b{display:block;font:800 40px/1 var(--display);font-variant-numeric:tabular-nums;color:var(--ink)}
@@ -380,6 +408,10 @@ let db = null, auth = null, DELETE = { __del: 1 };
 const I = {
   schema: '<path d="M8 2v4M16 2v4M3 9h18"/><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M7 13h4M7 17h7"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.6c2.6.2 4.4 1.9 5 4.9"/>',
+  anmalan: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v2h6V3M8.5 11h7M8.5 15h4.5"/>',
+  beer: '<path d="M6 8h10v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8zM16 11h2a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-2"/><path d="M6 8a3 3 0 0 1 3-4 3 3 0 0 1 5 0 2.5 2.5 0 0 1 2 4"/>',
+  coin: '<circle cx="12" cy="12" r="9"/><path d="M14.5 9.2c-.6-.8-1.5-1.2-2.5-1.2-1.4 0-2.5.8-2.5 2s1 1.6 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1 0-2-.4-2.6-1.2M12 6.5V8M12 16v1.5"/>',
+  ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
   live: '<rect x="2" y="5" width="15" height="14" rx="2"/><path d="M17 10l5-3v10l-5-3"/>',
   tabell: '<path d="M4 6h16M4 12h16M4 18h16"/><path d="M8 4v16"/>',
   slutspel: '<path d="M3 5h5v5H3M3 14h5v5H3M8 7.5h3v9H8M11 12h4"/><path d="M15 9h6v6h-6z"/>',
@@ -472,7 +504,7 @@ function clean(v) { return v === undefined ? null : JSON.parse(JSON.stringify(v)
 /* ---------------- Tillstånd ---------------- */
 let T = null, user = null, isAdmin = false, readDenied = false, loaded = false;
 const canEdit = () => isAdmin && !T?.closed;
-const ROUTES = ["schema", "tabell", "slutspel", "live", "admin", "storskarm"];
+const ROUTES = ["schema", "anmalan", "tabell", "slutspel", "live", "admin", "storskarm"];
 let tab = routeFromHash();
 let pendingRender = false, autoTimer = null, lastRevealed = null;
 const myPlayer = () => localStorage.getItem("dart-me") || "";
@@ -744,7 +776,7 @@ function scheduleStates() {
 }
 
 /* ---------------- Rendering: ram ---------------- */
-const TABS = [["schema", "Schema"], ["tabell", "Tabell"], ["slutspel", "Slutspel"], ["live", "Livestream"], ["admin", "Admin"]];
+const TABS = [["schema", "Schema"], ["anmalan", "Anmälan"], ["tabell", "Tabell"], ["slutspel", "Slutspel"], ["live", "Livestream"], ["admin", "Admin"]];
 function renderChrome() {
   const vis = TABS.filter(t => t[0] !== "admin" || isAdmin);
   $("#tabs").innerHTML = vis.map(([k, l]) => `<button class="${tab === k ? "on" : ""}" onclick="go('${k}')">${l}</button>`).join("");
@@ -780,6 +812,7 @@ function render(force) {
   let h = DEMO ? `<div class="banner">Demoläge – data sparas bara i den här webbläsaren. Logga in med vad som helst för att testa admin.</div>` : "";
   if (readDenied) h += `<div class="card empty"><b>Inloggning krävs</b><button class="btn" onclick="openLogin()">Logga in</button></div>`;
   else if (tab === "live") h += viewLive();
+  else if (tab === "anmalan") h += viewSignup();
   else if (!T && tab !== "admin") h += viewHero() + `<div class="card empty"><b>Snart dags</b>Schemat publiceras inom kort.</div>`;
   else h += ({ schema: viewSchedule, tabell: viewGroups, slutspel: viewBracket, admin: viewAdmin }[tab] || viewSchedule)();
   v.innerHTML = h;
@@ -876,6 +909,36 @@ function viewGroups() {
       ${rounds.map(r => `<div class="rh">Omgång ${r}</div>` + ms.filter(m => m.round === r).map(m => matchRow(m)).join("")).join("")}
       </details></div>`;
     }).join("") + `</div>`;
+}
+const SIGNUP_URL = "https://docs.google.com/forms/d/e/1FAIpQLSdjTQAmwyyHWopfr4PxmUiQG9kryONzBQgra-AdsY_ODhRexg/viewform";
+function viewSignup() {
+  const e = T ? ev() : {}, n = Object.keys(T?.players || {}).length;
+  const date = e.date ? new Date(e.date + "T12:00").toLocaleDateString("sv-SE", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "";
+  const st = T ? startTime() : null, tm = st ? new Date(st).toTimeString().slice(0, 5) : "";
+  return `<section class="su-hero">
+      <div class="kicker">Örkelljunga Dart Festival 2027</div>
+      <h2>Anmäl dig till festivalen</h2>
+      <p>Samla gänget, ta med pilarna och var med när Örkelljungas dartmästare koras.</p>
+      <a class="su-btn" href="${SIGNUP_URL}" target="_blank" rel="noopener">${ic("anmalan")}<span>Anmäl dig här</span>${ic("ext")}</a>
+      ${n ? `<div class="su-n">${n} anmälda hittills</div>` : ""}
+    </section>
+    <div class="su-price">
+      <div class="card"><small>Tävlande</small><b class="num">200<span> kr</span></b><p>Anmälningsavgift</p></div>
+      <div class="card"><small>Publik</small><b class="num">50<span> kr</span></b><p>Inträde</p></div>
+    </div>
+    <h2 class="sec">Vart går pengarna?</h2>
+    <div class="card su-flow">
+      <div class="fs"><i>1</i><div><b>Lokalhyran</b><p>Först täcker avgifterna hyran för lokalen.</p></div></div>
+      <div class="fs"><i>2</i><div><b>Vinnaren</b><p>Allt som blir över går oavkortat till turneringens vinnare.</p></div></div>
+    </div>
+    <h2 class="sec">Bra att veta</h2>
+    <div class="grid g2 su-info">
+      <div class="card"><div class="ic">${ic("beer")}</div><div><b>Det är en fest</b><p>Dart Festival är lika mycket fest som tävling. Du får ta med egen dryck, även alkohol.</p></div></div>
+      <div class="card"><div class="ic">${ic("trophy")}</div><div><b>Gruppspel och slutspel</b><p>Alla spelar gruppspel, de bästa går vidare till slutspel och en final avgör vem som tar hem potten.</p></div></div>
+      ${date ? `<div class="card"><div class="ic">${ic("cal")}</div><div><b>${esc(date[0].toUpperCase() + date.slice(1))}</b><p>${tm ? `Första punkten i schemat börjar ${tm}.` : "Se schemat på startsidan."}</p></div></div>` : ""}
+      ${e.place ? `<div class="card"><div class="ic">${ic("pin")}</div><div><b>${esc(e.place)}</b><p>Här går festivalen av stapeln.</p></div></div>` : ""}
+    </div>
+    <div class="su-foot"><a class="su-btn" href="${SIGNUP_URL}" target="_blank" rel="noopener">${ic("anmalan")}<span>Anmäl dig här</span>${ic("ext")}</a></div>`;
 }
 function viewLive() {
   const e = T ? ev() : {};
