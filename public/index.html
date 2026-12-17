@@ -514,7 +514,22 @@ const DEFAULT_SCHEDULE = [
   { time: "18:00", title: "Final", kind: "final" },
   { time: "18:45", title: "Prisutdelning", kind: "" }
 ];
-const KINDS = { "": "Övrigt", draw: "Lottning", groups: "Gruppspel", ko: "Slutspel", final: "Final" };
+const KINDS = { "": "Övrigt", draw: "Lottning", groups: "Gruppspel", ko: "Slutspel", r16: "Åttondelsfinal", qf: "Kvartsfinal", sf: "Semifinal", final: "Final" };
+// Schemapunkt kopplad till "Slutspel" men med en omgång i titeln räknas som den omgången
+function kindOf(it) {
+  if (it.kind !== "ko") return it.kind;
+  const t = (it.title || "").toLowerCase();
+  return /semi/.test(t) ? "sf" : /kvarts/.test(t) ? "qf" : /åttondel/.test(t) ? "r16" : "ko";
+}
+function roundProgress(back) {               // back: 1 = semifinal, 2 = kvartsfinal, 3 = åttondelsfinal
+  const R = T?.ko?.rounds; if (!R || (T.phase !== "knockout" && T.phase !== "done")) return null;
+  const r = R - back; if (r < 1) return null;
+  const ms = koMatches().filter(m => m.round === r && !m.bye); if (!ms.length) return { s: "done" };
+  const d = ms.filter(isDone).length;
+  if (d === ms.length) return { s: "done", txt: "Avslutat" };
+  if (!roundOver(r - 1)) return null;
+  return { s: "now", txt: `${d} av ${ms.length} matcher spelade`, pct: d / ms.length };
+}
 function S() {
   const s = { ...DEFAULT_SETTINGS, ...(T?.settings || {}) };
   for (const k of ["group", "ko", "final"]) s[k] = { ...DEFAULT_SETTINGS[k], ...(s[k] || {}) };
@@ -695,6 +710,9 @@ function phaseProgress(kind) {
       const r = Math.min(...left.map(m => m.round));
       return { s: "now", txt: `${roundName(r, R)} pågår`, pct: (nonFinal.length - left.length) / nonFinal.length };
     }
+    case "sf": return roundProgress(1);
+    case "qf": return roundProgress(2);
+    case "r16": return roundProgress(3);
     case "final":
       if (T?.champion) return { s: "done", txt: `Vinnare: ${name(T.champion)}` };
       if (fin && fin.p1 && fin.p2 && nonFinal.every(isDone)) return { s: "now", txt: `${name(fin.p1)} – ${name(fin.p2)}` };
@@ -706,7 +724,7 @@ function scheduleStates() {
   const items = schedule(), e = ev();
   const today = new Date().toISOString().slice(0, 10);
   const nowHM = new Date().toTimeString().slice(0, 5);
-  const res = items.map(it => ({ it, st: it.kind ? phaseProgress(it.kind) : null }));
+  const res = items.map(it => ({ it, st: it.kind ? phaseProgress(kindOf(it)) : null }));
   // tidsbaserat för punkter utan koppling (bara på tävlingsdagen)
   if (e.date === today) {
     let cur = -1; items.forEach((it, i) => { if (it.time && it.time <= nowHM) cur = i; });
