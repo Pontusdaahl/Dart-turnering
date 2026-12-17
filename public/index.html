@@ -205,8 +205,8 @@ details.ms[open] summary::after{content:"Dölj"}
 .bx.ready{border:2px dashed var(--red)}
 .bx.live{border:2px solid var(--red)}
 .bx .r .s.lv{color:var(--red)}
-.lvtag{position:absolute;z-index:2;background:var(--card);padding:2px 6px;border-radius:4px}
-body.screen .lvtag{background:var(--ink)}
+.bx .r .lchip{flex:none;gap:4px}
+.bx .r .lchip.dot{gap:0}
 .stp{display:flex;align-items:center;gap:4px}
 .stp button{width:26px;height:24px;border:1px solid var(--line);border-radius:6px;background:#F6F3EE;color:var(--ink);font:700 15px/1 var(--sans,inherit);display:grid;place-items:center;padding:0;cursor:pointer}
 .stp button:active{background:var(--red);color:#fff;border-color:var(--red)}
@@ -904,10 +904,10 @@ function bracketHTML(o) {
         const sc = ctl ? `<span class="stp" onclick="event.stopPropagation()"><button onclick="adjustLeg('${m.id}',${sd},-1)" aria-label="Minus">−</button><b>${s || 0}</b><button onclick="adjustLeg('${m.id}',${sd},1)" aria-label="Plus">+</button></span>`
           : (isDone(m) && !m.bye) ? `<span class="s">${s}</span>` : live ? `<span class="s lv">${s || 0}</span>` : "";
         const txt = p ? esc(o.compact ? shortName(p) : name(p)) : sl ? slotLabel(sl, o.compact) : m.bye ? "Walk-over" : "–";
-        return `<div class="r ${cls} ${p ? "" : "tbd"}" style="height:${rh}px;font-size:${fs}px"><span>${txt}</span>${sc}</div>`;
+        const chip = live && sd === 1 && !ctl ? `<span class="ltag lchip" style="font-size:${Math.max(9, fs * .5)}px">Live</span>` : "";
+        return `<div class="r ${cls} ${p ? "" : "tbd"}" style="height:${rh}px;font-size:${fs}px"><span>${txt}</span>${chip}${sc}</div>`;
       };
       const st = o.screen && live ? "act" : "";
-      if (live) boxes += `<span class="ltag lvtag" style="left:${x + 6}px;top:${y - Math.max(10, fs * .55) - 5}px;font-size:${Math.max(10, fs * .55)}px">Live</span>`;
       boxes += `<div class="bx ${r === R ? "final" : ""} ${m.bye ? "wo" : ""} ${live ? "live" : ""} ${st}" style="left:${x}px;top:${y}px;width:${bw}px" onclick="openMatch('${m.id}')">${row(m.p1, m.l1, 1)}${row(m.p2, m.l2, 2)}</div>`;
       if (r < R) {
         const x1 = x + bw, y1 = y + bh / 2, x2 = X(r + 1), y2 = Y(r + 1, Math.floor(i / 2)) + bh / 2, xm = x1 + cg / 2;
@@ -953,7 +953,8 @@ function vBracketHTML(o) {
     const cls = m.bye ? "" : isDone(m) ? (m.winner === p ? "w" : "l") : "";
     const score = (isDone(m) && !m.bye) ? `<span class="s">${sc}</span>` : live ? `<span class="s lv">${sc || 0}</span>` : "";
     const txt = p ? esc(sm ? shortName(p) : name(p)) : sl ? slotLabel(sl, sm) : m.bye ? (sm ? "W.O." : "Walk-over") : "–";
-    return `<div class="r ${cls} ${p ? "" : "tbd"}" style="height:${rh}px;font-size:${sm ? fs - 1.5 : fs}px"><span>${txt}</span>${score}</div>`;
+    const chip = live && sd === 1 ? `<span class="ltag lchip ${sm ? "dot" : ""}" style="font-size:9.5px">${sm ? "" : "Live"}</span>` : "";
+    return `<div class="r ${cls} ${p ? "" : "tbd"}" style="height:${rh}px;font-size:${sm ? fs - 1.5 : fs}px"><span>${txt}</span>${chip}${score}</div>`;
   };
   let boxes = "", lines = "", labels = "";
   const labelled = new Set();
@@ -965,7 +966,6 @@ function vBracketHTML(o) {
       const lk = r + (g.top ? "t" : "b");
       if (!labelled.has(lk)) { labelled.add(lk); labels += `<div class="rt vrt" style="left:0;top:${g.top ? g.y - lab : g.y + g.h + 3}px;width:${Wd}px">${roundName(r, R)}</div>`; }
     }
-    if (live) boxes += `<span class="ltag lvtag" style="left:${g.x + g.w - 44}px;top:${g.y - 13}px;font-size:10px">Live</span>`;
     const head = r === R ? `<div class="fhd" style="height:${fh}px">Final</div>` : "";
     boxes += `<div class="bx ${r === R ? "final" : ""} ${m.bye ? "wo" : ""} ${live ? "live" : ""}" style="left:${g.x}px;top:${g.y}px;width:${g.w}px" onclick="openMatch('${m.id}')">${head}${row(m, m.p1, m.l1, 1, live, sm)}${row(m, m.p2, m.l2, 2, live, sm)}</div>`;
   }
