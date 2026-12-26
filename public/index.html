@@ -591,9 +591,12 @@ function standings(gi) {
   const g = T.groups[gi], rows = {};
   g.players.forEach(p => rows[p] = { id: p, pl: 0, w: 0, l: 0, lf: 0, la: 0, pts: 0 });
   const ms = groupMatches(gi);
-  ms.filter(isDone).forEach(m => {
+  ms.forEach(m => {
     const a = rows[m.p1], b = rows[m.p2]; if (!a || !b) return;
-    a.pl++; b.pl++; a.lf += m.l1; a.la += m.l2; b.lf += m.l2; b.la += m.l1;
+    const l1 = m.l1 || 0, l2 = m.l2 || 0;
+    a.lf += l1; a.la += l2; b.lf += l2; b.la += l1; // legs räknas direkt, även i pågående match
+    if (!isDone(m)) return;
+    a.pl++; b.pl++;
     if (m.winner === m.p1) { a.w++; b.l++; a.pts += 2; } else { b.w++; a.l++; b.pts += 2; }
   });
   const h2h = (x, y) => { const m = ms.find(m => isDone(m) && ((m.p1 === x && m.p2 === y) || (m.p1 === y && m.p2 === x))); return m ? (m.winner === x ? -1 : 1) : 0; };
