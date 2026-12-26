@@ -1017,7 +1017,7 @@ function bracketHTML(o) {
       const m = M[`k${r}-${i}`]; if (!m) continue;
       const x = X(r), y = Y(r, i);
       const live = !o.ph && isLive(m), open = m.p1 && m.p2 && !isDone(m) && !m.bye;
-      const ctl = o.admin && open;
+      const ctl = o.admin && !o.ph && open;
       const row = (p, s, sd) => {
         const key = sd === 1 ? "p1" : "p2", sl = ph[m.id + "." + key];
         const cls = m.bye ? "" : isDone(m) ? (m.winner === p ? "w" : "l") : "";
@@ -1115,7 +1115,7 @@ function viewBracket() {
   if (!T.ko && !pre) return `<h2 class="sec">Slutspel</h2><div class="card empty"><b>Lottningen är inte klar än</b></div>`;
   const src = pre || {}, R = (pre ? pre.K : T.ko).rounds;
   const narrow = window.innerWidth < 760, compact = narrow && (!canEdit() || !T.ko);
-  const note = "";
+  const note = pre && canEdit() && T.phase === "groups" ? `<div class="banner row" style="gap:12px;flex-wrap:wrap"><span style="flex:1;min-width:200px"><b>Slutspelet är inte startat än.</b> ${allMatches().every(m => m.stage !== "group" || isDone(m)) ? "Alla gruppmatcher är klara – starta slutspelet för att kunna fylla i resultat." : "Starta slutspelet när gruppspelet är klart för att kunna fylla i resultat."}</span><button class="btn red" onclick="startKnockout()">${ic("slutspel")}Starta slutspel</button></div>` : "";
   const tree = compact
     ? vBracketHTML({ width: Math.min(window.innerWidth, 760) - 32 - 24, line: "#CFC9BD", ...src })
     : bracketHTML({ bw: 190, rh: 32, gap: 20, cg: 40, top: 30, fs: 14, cw: 180, line: "#CFC9BD", admin: canEdit(), ...src });
