@@ -1154,8 +1154,8 @@ function screenDraw() {
 function screenGroups() {
   const s = S(), G = T.groups.length, cols = G <= 4 ? G : Math.ceil(G / 2);
   return `<div class="sg" style="height:100%;grid-template-columns:repeat(${cols},1fr)">${T.groups.map((g, gi) => `<div class="sgc"><h4>Grupp ${groupLetter(gi)}</h4>
-    <table class="stbl"><thead><tr><th></th><th class="nm"></th><th>S</th><th>V</th><th>${unit(s.group) === "set" ? "Set" : "Legs"}</th><th>P</th></tr></thead><tbody>
-    ${standings(gi).map((r, i) => `<tr class="${i < s.advance ? "q" : ""}"><td>${i + 1}</td><td class="nm">${esc(shortName(r.id))}</td><td>${r.pl}</td><td>${r.w}</td><td>${r.lf}<span class="dash">–</span>${r.la}</td><td class="pts">${r.pts}</td></tr>`).join("")}
+    <table class="stbl"><thead><tr><th></th><th class="nm"></th><th>S</th><th>V</th><th>F</th><th>${unit(s.group) === "set" ? "Set" : "Legs"}</th><th>P</th></tr></thead><tbody>
+    ${standings(gi).map((r, i) => `<tr class="${i < s.advance ? "q" : ""}"><td>${i + 1}</td><td class="nm">${esc(shortName(r.id))}</td><td>${r.pl}</td><td>${r.w}</td><td>${r.l}</td><td>${r.lf}<span class="dash">–</span>${r.la}</td><td class="pts">${r.pts}</td></tr>`).join("")}
     </tbody></table></div>`).join("")}</div>`;
 }
 function fitScreen() {
