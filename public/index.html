@@ -267,12 +267,6 @@ details.ms[open] summary::after{content:"Dölj"}
 .vs .nm{font:700 22px/1.1 var(--display);text-transform:uppercase;letter-spacing:.02em}
 .vs .sc{font:800 38px/1 var(--display)}
 .vs .vsx{font:600 14px var(--display);color:var(--mut2);letter-spacing:.2em}
-.res{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
-.res .col{display:flex;flex-direction:column;gap:6px}
-.res .col .h{font-size:12px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.res button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:12px;font:700 20px var(--display);letter-spacing:.06em}
-.res button:hover{border-color:var(--ink)}
-.res button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .toast{position:fixed;left:50%;bottom:calc(86px + var(--safe-b));transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 16px;border-radius:8px;z-index:70;font-size:14px;max-width:90vw;box-shadow:0 6px 24px rgba(0,0,0,.2)}
 .banner{background:#FFF7E0;border:1px solid #EBD48F;color:#5C4A10;padding:10px 12px;border-radius:8px;font-size:13px;margin-bottom:14px}
 
@@ -1445,14 +1439,9 @@ function openMatch(id, refresh) {
     <div class="vs"><div class="nm">${esc(name(m.p1) || "Ej klar")}</div>${d || lv ? `<div class="sc num">${m.l1 || 0}–${m.l2 || 0}</div>` : `<div class="vsx">VS</div>`}<div class="nm">${esc(name(m.p2) || (m.bye ? "Walk-over" : "Ej klar"))}</div></div>`;
   if (canEdit() && m.p1 && m.p2 && !m.bye) {
     const w = toWin(m), u = unit(m);
-    const btn = (a, b) => `<button class="${d && m.l1 === a && m.l2 === b ? "on" : ""}" onclick="saveResult('${id}',${a},${b}).then(ok=>ok&&(closeModal(),toast('Resultatet är sparat')))">${a}–${b}</button>`;
-    if (m.stage === "ko") {
-      const sp = (p, sd, s) => `<div><div class="nm2">${esc(name(p))}</div><div class="ctl"><button onclick="adjustLeg('${id}',${sd},-1)">−</button><b>${s || 0}</b><button onclick="adjustLeg('${id}',${sd},1)">+</button></div></div>`;
-      h += `<p class="small muted center" style="margin:14px 0 0">Fyll i efter varje ${u.replace(/s$/, "")} – först till ${w} vinner. Publiken ser ställningen live.</p>
-        <div class="mstep">${sp(m.p1, 1, m.l1)}${sp(m.p2, 2, m.l2)}</div>`;
-    } else h += `<p class="small muted center" style="margin:14px 0 0">Tryck på slutresultatet (${u}). Först till ${w} vinner.</p>
-      <div class="res"><div class="col"><div class="h">${esc(name(m.p1))} vann</div>${Array.from({ length: w }, (_, l) => btn(w, l)).join("")}</div>
-      <div class="col"><div class="h">${esc(name(m.p2))} vann</div>${Array.from({ length: w }, (_, l) => btn(l, w)).join("")}</div></div>`;
+    const sp = (p, sd, s) => `<div><div class="nm2">${esc(name(p))}</div><div class="ctl"><button onclick="adjustLeg('${id}',${sd},-1)">−</button><b>${s || 0}</b><button onclick="adjustLeg('${id}',${sd},1)">+</button></div></div>`;
+    h += `<p class="small muted center" style="margin:14px 0 0">Fyll i efter varje ${u.replace(/s$/, "")} – först till ${w} vinner. Publiken ser ställningen live.</p>
+      <div class="mstep">${sp(m.p1, 1, m.l1)}${sp(m.p2, 2, m.l2)}</div>`;
     h += `
       ${d ? `<div class="btns"><button class="btn danger block" onclick="if(confirm('Nollställ matchen?')){closeModal();resetMatch('${id}')}">Nollställ resultat</button></div>` : ""}`;
   } else if (!d && !lv) h += `<p class="center muted small">Matchen är inte spelad än.</p>`;
