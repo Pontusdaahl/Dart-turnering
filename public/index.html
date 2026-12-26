@@ -336,6 +336,11 @@ body.screen .bk .rt.dim{opacity:.4}
 body.screen .bk .rt{color:#8D949D}
 body.screen .bk .champbox{background:var(--red);border-left-color:var(--gold)}
 body.screen .bk .champbox small{color:#FBD9DA}
+a.btn{text-decoration:none}
+.stream{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+.stream iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.livebar{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin:14px 0 0;padding:14px;border:0;border-radius:10px;background:var(--red);color:#fff;font:800 18px/1 var(--display);text-transform:uppercase;letter-spacing:.04em;cursor:pointer}
+.livebar .dot{width:10px;height:10px;border-radius:50%;background:#fff;animation:pulse 1.2s infinite}
 .live-ph{text-align:center;padding:48px 20px;background:var(--ink);color:var(--cream);border-color:var(--ink)}
 .live-ph b{display:block;font:800 26px/1.1 var(--display);text-transform:uppercase;margin:14px 0 8px}
 .live-ph .muted{color:#A9B0BA;margin:0}
@@ -830,7 +835,7 @@ function viewHero() {
     <img src="brand/logo-badge.svg" alt="">
     <div><div class="kicker">Örkelljunga</div><h1>Dart Festival <em>2027</em></h1>
     <div class="meta">${date ? `<span>${ic("cal")}${esc(date[0].toUpperCase() + date.slice(1))}</span>` : ""}${e.place ? `<span>${ic("pin")}${esc(e.place)}</span>` : ""}</div></div>
-    </section>${cd}${regHTML()}`;
+    </section>${streamUrl() ? `<button class="livebar" onclick="go('live')"><span class="dot"></span>Live nu – titta på livestreamen</button>` : ""}${cd}${regHTML()}`;
 }
 function regHTML() {
   const n = Object.keys(T?.players || {}).length;
@@ -934,11 +939,31 @@ function viewSignup() {
     </div>
 `;
 }
+// Livestream: YouTube/Twitch-länk -> inbäddad spelare
+function streamEmbed(u) {
+  u = (u || "").trim(); if (!u) return null;
+  let m;
+  if ((m = u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|live\/|embed\/|shorts\/))([\w-]{11})/))) return `https://www.youtube.com/embed/${m[1]}?autoplay=1&mute=1&playsinline=1`;
+  if ((m = u.match(/youtube\.com\/channel\/(UC[\w-]+)/))) return `https://www.youtube.com/embed/live_stream?channel=${m[1]}&autoplay=1&mute=1`;
+  if ((m = u.match(/twitch\.tv\/(?!videos)([\w]+)/))) return `https://player.twitch.tv/?channel=${m[1]}&parent=${location.hostname}&muted=true`;
+  return null;
+}
+const streamUrl = () => /^https?:\/\//i.test(T?.stream || "") ? T.stream : "";
 function viewLive() {
-  const e = T ? ev() : {};
+  const e = T ? ev() : {}, u = streamUrl();
+  if (u) {
+    const src = streamEmbed(u);
+    return `<h2 class="sec">Livestream</h2>${src ? `<div class="stream"><iframe src="${esc(src)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="Livestream"></iframe></div>` : ""}
+      <div class="btns" style="justify-content:center"><a class="btn ${src ? "ghost" : "red big"}" href="${esc(u)}" target="_blank" rel="noopener">${ic("live")}${src ? "Öppna i ny flik" : "Titta på livestreamen"}</a></div>`;
+  }
   return `<h2 class="sec">Livestream</h2><div class="card live-ph"><div class="lv-ic">${ic("live")}</div>
     <b>Livestreamen har inte börjat än</b>
     <p class="small muted">Här kan du följa turneringen live när sändningen startar${e.date ? ` den ${new Date(e.date + "T12:00").toLocaleDateString("sv-SE", { day: "numeric", month: "long", year: "numeric" })}` : ""}.</p></div>`;
+}
+async function saveStream(clear) {
+  const v = clear ? "" : ($("#e_stream")?.value || "").trim();
+  if (v && !/^https?:\/\//i.test(v)) return toast("Klistra in hela länken (börjar med https://)");
+  if (await guard(() => store.update({ stream: v }))) { toast(v ? "Livestreamen visas nu" : "Livestreamen är borttagen"); render(true); }
 }
 function drawGroupsHTML() {
   const D = T.draw, n = D.revealed, G = D.G;
@@ -1207,7 +1232,10 @@ function viewAdmin() {
     <label class="l">Namn</label><input id="e_name" value="${esc(T.name || "")}">
     <div class="fgrid" style="grid-template-columns:1fr 1fr"><div><label class="l">Datum</label><input id="e_date" type="date" value="${esc(e.date)}"></div>
     <div><label class="l">Plats</label><input id="e_place" value="${esc(e.place)}"></div></div>
-    <div class="btns"><button class="btn" onclick="saveEvent()">Spara</button></div></div>`;
+    <div class="btns"><button class="btn" onclick="saveEvent()">Spara</button></div>
+    <h3 style="margin-top:22px">Livestream</h3><p class="hint">Klistra in länken till sändningen (YouTube eller Twitch). Den visas under fliken Livestream och som en banner på startsidan.</p>
+    <input id="e_stream" placeholder="https://youtube.com/live/…" value="${esc(T.stream || "")}">
+    <div class="btns"><button class="btn red" onclick="saveStream()">${ic("live")}Visa livestream</button>${T.stream ? `<button class="btn ghost" onclick="saveStream(true)">Ta bort</button>` : ""}</div></div>`;
 
   // ---- Spelare ----
   h += `<div class="card adm"><h3>Spelare <span class="muted" style="font-size:16px">(${np})</span></h3>`;
